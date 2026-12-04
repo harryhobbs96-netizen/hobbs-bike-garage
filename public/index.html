@@ -609,20 +609,22 @@ if(ao){ao.blendIntensity=.8;ao.updateGtaoMaterial({radius:.12,distanceExponent:1
  const hid=[],ov=ao.overrideVisibility.bind(ao),rv=ao.restoreVisibility.bind(ao);
  ao.overrideVisibility=()=>{ov();scene.traverse(o=>{if(o.isMesh&&o.visible&&o.material&&o.material.transparent){o.visible=false;hid.push(o)}})};
  ao.restoreVisibility=()=>{rv();while(hid.length)hid.pop().visible=true};composer.addPass(ao)}
-const bloom=new UnrealBloomPass(new THREE.Vector2(256,256),.18,.15,2.2);bloom.enabled=false;composer.addPass(bloom);composer.addPass(new OutputPass());
+const bloom=new UnrealBloomPass(new THREE.Vector2(256,256),.28,.2,1.6);bloom.enabled=false;composer.addPass(bloom);composer.addPass(new OutputPass());
 const key=new THREE.DirectionalLight(0xffffff,2.2);key.position.set(1.5,3.5,2.2);key.castShadow=true;key.shadow.mapSize.set(2048,2048);Object.assign(key.shadow.camera,{left:-2.8,right:2.8,top:2.2,bottom:-2.2,near:.5,far:8});key.shadow.radius=6;key.shadow.bias=-.0004;scene.add(key);
 const rim=new THREE.DirectionalLight(0xfff1e6,1.6);rim.position.set(-2.5,1.6,-2);scene.add(rim);
 const hemi=new THREE.HemisphereLight(0xffffff,0x444444,.6);scene.add(hemi);
+// fill from the side opposite the key, so the far side of a bike never drops to black (no shadows, soft and neutral)
+const fill=new THREE.DirectionalLight(0xf4f6ff,.9);fill.position.set(-1.8,2.2,-2.6);scene.add(fill);
 const floor=new THREE.Mesh(new THREE.CircleGeometry(3,64),new THREE.ShadowMaterial({opacity:.22}));floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
 
 /* ---------- realism: HDRI light, contact shadows, floor reflection, surface detail ---------- */
 /* HDRIs (Poly Haven, CC0, 512x256): a photo studio by day, a concrete garage at night. Used for lighting and reflections only; the page draws the background. */
 const exr=new EXRLoader(),pmrem=new THREE.PMREMGenerator(R),ENVS={},ENVRAW={},ENVROT={studio:-.9,warehouse:2.2};
 function envTex(n){return ENVS[n]??=fetch('env/'+n+'.json').then(r=>r.json()).then(async j=>{const b=Uint8Array.from(atob(j.exr),c=>c.charCodeAt(0)),u=URL.createObjectURL(new Blob([b]));
- const t=await exr.loadAsync(u);URL.revokeObjectURL(u);tame(t,10);t.mapping=THREE.EquirectangularReflectionMapping;ENVRAW[n]=t;return pmrem.fromEquirectangular(t).texture})}
+ const t=await exr.loadAsync(u);URL.revokeObjectURL(u);tame(t,10,n==='studio'?.12:0);t.mapping=THREE.EquirectangularReflectionMapping;ENVRAW[n]=t;return pmrem.fromEquirectangular(t).texture})}
 // soft-clamp the HDRI's brightest pixels (studio softbox peaks at ~3700): keeps the light, loses the pinpoint glints on gloss and metal
-function tame(t,k){const d=t.image.data,h=d instanceof Uint16Array,f=h?THREE.DataUtils.fromHalfFloat:v=>v,g=h?THREE.DataUtils.toHalfFloat:v=>v;
- for(let i=0;i<d.length;i+=4){const r=f(d[i]),gr=f(d[i+1]),b=f(d[i+2]),L=Math.max(r,gr,b);if(L<=k)continue;const s=(k+Math.log(L/k)*k*.5)/L;d[i]=g(r*s);d[i+1]=g(gr*s);d[i+2]=g(b*s)}t.needsUpdate=true}
+function tame(t,k,lift=0){const d=t.image.data,h=d instanceof Uint16Array,f=h?THREE.DataUtils.fromHalfFloat:v=>v,g=h?THREE.DataUtils.toHalfFloat:v=>v;
+ for(let i=0;i<d.length;i+=4){let r=f(d[i]),gr=f(d[i+1]),b=f(d[i+2]);const L=Math.max(r,gr,b);if(L>k){const s=(k+Math.log(L/k)*k*.5)/L;r*=s;gr*=s;b*=s}d[i]=g(r+lift);d[i+1]=g(gr+lift);d[i+2]=g(b+lift)}t.needsUpdate=true}
 let envName=null;
 function applyEnv(){const n=dark?'warehouse':'studio';envName=n;envTex(n).then(tex=>{if(envName!==n)return;scene.environment=tex;scene.environmentRotation.set(0,ENVROT[n],0);ptDirty()}).catch(e=>console.warn('env',e))}
 
@@ -741,7 +743,7 @@ function rubberize(o){const s=o.material;if(!s||!s.isMeshStandardMaterial)return
 const PT={on:DESKTOP&&!/[?&]nopt\b/.test(location.search),lib:null,loading:null,pt:null,sig:'',lsig:'',scene:null,still:0,camM:new THREE.Matrix4(),projM:new THREE.Matrix4(),failed:false,drew:false};
 function ptDirty(){PT.still=performance.now();if(PT.pt&&PT.pt.camera===cam)PT.pt.updateCamera()}
 function ptReady(){return PT.on&&!PT.failed&&!dark&&!selCat&&!selPart&&!keyOn&&!waiting&&!tweens.size&&envName==='studio'&&!!ENVRAW.studio&&Object.values(models).some(m=>m.grp.visible)}
-function ptBuild(){const pt=PT.pt,S=PT.scene,vis=Object.keys(models).filter(k=>models[k].grp.visible),sig=vis.join(','),lsig=[scene.environmentIntensity,key.intensity,rim.intensity].join();
+function ptBuild(){const pt=PT.pt,S=PT.scene,vis=Object.keys(models).filter(k=>models[k].grp.visible),sig=vis.join(','),lsig=[scene.environmentIntensity,key.intensity,rim.intensity,fill.intensity].join();
  if(sig===PT.sig&&lsig===PT.lsig)return;
  S.environment=ENVRAW.studio;S.environmentIntensity=scene.environmentIntensity;S.environmentRotation.copy(scene.environmentRotation);
  for(const l of S.children){const s=l.userData.src;l.intensity=s.intensity;l.color.copy(s.color);l.position.copy(s.position)}S.updateMatrixWorld(true);
@@ -763,7 +765,7 @@ function ptFrame(){if(!PT.on||PT.failed)return false;PT.drew=false;
  try{if(!PT.pt){const pt=PT.pt=new PT.lib.WebGLPathTracer(R);pt.tiles.set(3,3);pt.minSamples=3;pt.fadeDuration=900;pt.renderDelay=0;pt.bounces=5;pt.filterGlossyFactor=.5;
    pt.rasterizeSceneCallback=()=>{renderRefl();composer.render();PT.drew=true};
    pt.renderToCanvasCallback=(t,r,quad)=>{if(!PT.drew){renderRefl();composer.render()}quad.material.blending=THREE.NormalBlending;const ac=r.autoClear;r.autoClear=false;quad.render(r);r.autoClear=ac};
-   const S=PT.scene=new THREE.Scene();for(const src of [key,rim]){const l=new THREE.DirectionalLight();l.userData.src=src;S.add(l)}}
+   const S=PT.scene=new THREE.Scene();for(const src of [key,rim,fill]){const l=new THREE.DirectionalLight();l.userData.src=src;S.add(l)}}
   ptBuild();PT.pt.pausePathTracing=PT.pt.samples>=300;PT.pt.renderSample();return true}
  catch(e){PT.failed=true;console.warn('path tracer off',e);return false}}
 
@@ -904,14 +906,14 @@ const lit={v:0};let dark=false;
 function addLamps(root,grp){const L=[];const find=re=>{const ms=[];root.traverse(o=>{if(o.isMesh&&re.test(o.name||''))ms.push(o)});return ms};
  const box=ms=>{const b=new THREE.Box3();ms.forEach(m=>b.expandByObject(m));return b};
  const head=find(/headlamp.*(diffuser|lens)|knog_blinder_(lens|led|optic)/i),tail=find(/tail.?light.*(diffuser|lens)/i),leds=find(/level.?led|charge.indicator/i);
- head.forEach(m=>m.userData.glow={c:0xfff2df,i:2.2});tail.forEach(m=>{m.userData.glow={c:0xff1408,i:2.6};m.material.color.setHex(0xe6e4df);m.material.roughness=.35;m.material.transmission=0;});leds.forEach(m=>m.userData.glow={c:0xd6ffe6,i:1.2});
+ head.forEach(m=>m.userData.glow={c:0xfff2df,i:4});tail.forEach(m=>{m.userData.glow={c:0xff1408,i:4};m.material.color.setHex(0xe6e4df);m.material.roughness=.35;m.material.transmission=0;});leds.forEach(m=>m.userData.glow={c:0xd6ffe6,i:1.8});
  if(head.length){const p=box(head).getCenter(new THREE.Vector3()),f=Math.sign(p.x)||1;
   /* a modest 'be seen' lamp: narrow, aimed down, short throw, real shadows */
   const sp=new THREE.SpotLight(0xffefd6,0,3.4,.36,.9,1.7);sp.position.set(p.x+f*.025,p.y,p.z);sp.target.position.set(p.x+f*.95,0,p.z);
   sp.shadow.mapSize.set(1024,1024);sp.shadow.bias=-.0006;sp.shadow.normalBias=.01;sp.shadow.camera.near=.03;sp.shadow.camera.far=3.4;sp.shadow.radius=3;grp.add(sp,sp.target);
   /* a clip-on light (Knog) hangs clear of the frame: keep its glow small so it doesn't light the head tube behind it */
   const clip=head.some(m=>/knog/i.test(m.name)),halo=new THREE.PointLight(0xffefd6,0,clip?.1:.28,2);halo.position.set(p.x+f*(clip?.05:.03),p.y,p.z);grp.add(halo);
-  L.push({o:sp,max:14,sh:true},{o:halo,max:.06})}
+  L.push({o:sp,max:14,sh:true},{o:halo,max:.12})}
  if(tail.length){const p=box(tail).getCenter(new THREE.Vector3());
   const pl=new THREE.PointLight(0xff1a0c,0,.75,2);pl.position.copy(p);grp.add(pl);L.push({o:pl,max:.9})}
  return L}
@@ -932,7 +934,7 @@ darkFloor.material.onBeforeCompile=sh=>{Object.assign(sh.uniforms,reflU);
 function setTheme(d,user){dark=d;const r=document.documentElement;
  if(user){chosen=true;try{localStorage.setItem('garage-theme',d?'dark':'light')}catch(e){}}
  r.classList.toggle('dk',d);$('#mode').setAttribute('aria-label',d?'Switch to light mode':'Switch to dark mode');
- tween(key,{intensity:d?1:1.5},700);tween(rim,{intensity:d?.55:.8},700);tween(hemi,{intensity:d?.08:.18},700);tween(scene,{environmentIntensity:d?.55:1.15},700);
+ tween(key,{intensity:d?1:1.5},700);tween(rim,{intensity:d?.55:.8},700);tween(hemi,{intensity:d?.08:.4},700);tween(fill,{intensity:d?.25:.9},700);tween(scene,{environmentIntensity:d?.55:1.15},700);
  rim.color.setHex(d?0xdde3ff:0xfff1e6);scene.background=null;bloom.enabled=d;darkFloor.visible=d;floor.visible=!d;csPlane.material.opacity=d?.9:.6;applyEnv();ptDirty();tween(lit,{v:d?1:0},d?900:400)}
 let chosen=false,saved=null;try{saved=localStorage.getItem('garage-theme')}catch(e){}if(saved)chosen=true;
 const isDark=()=>{if(chosen)return dark;const t=document.documentElement.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches};
