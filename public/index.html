@@ -160,6 +160,18 @@ dd input{text-align:right}
 #load .bar{width:180px;margin:10px auto 6px}
 #dock.ov{grid-template-columns:repeat(2,minmax(0,1fr));width:min(820px,calc(100vw - 32px))}
 @media(max-width:900px){#dock{grid-template-columns:repeat(2,minmax(0,1fr))}.blk{min-height:0}}
+
+/* desktop: two blocks; the layered card (part, category, details, editing) slides in as a third block on the right, growing upwards */
+@media(min-width:901px){
+ :root{--bw:min(400px,calc((100vw - 52px)/3))}
+ #dock:not(.ov){grid-template-columns:repeat(3,var(--bw));width:calc(var(--bw)*2 + 10px);transition:width .45s cubic-bezier(.2,.8,.2,1)}
+ #dock.has3:not(.ov){width:calc(var(--bw)*3 + 20px)}
+ :root:not(.ovw) #stack{top:calc(env(safe-area-inset-top) + 62px);bottom:calc(env(safe-area-inset-bottom) + 16px);right:calc((100vw - var(--bw)*3 - 20px)/2);width:var(--bw)}
+ :root:not(.ovw) #stack .card{inset:auto 0 0 0;max-height:100%}
+ :root:not(.ovw) #stack .card.cat,:root:not(.ovw) #stack .card.part{top:auto}
+ :root:not(.ovw) #stack .card.under{transform:translateY(-12px) scale(.97)}
+ :root:not(.ovw) #stack .card.under2{transform:translateY(-22px) scale(.94)}
+}
 @media(max-width:700px){
  .top{inset:calc(env(safe-area-inset-top) + 8px) 12px auto;align-items:flex-start}.keyb{font-size:0;gap:0;padding:0;width:34px;justify-content:center}
  .bikes{flex-direction:column;align-items:flex-start;gap:4px}
@@ -537,10 +549,7 @@ function dockHTML(){const b=bikeState(),B=B_(),i=IDS.indexOf(cur)+1;
   <h2>${esc(B.name)}</h2><span class="lab" style="margin-top:-4px">${esc(B.sub)}</span>
   <div class="brow"><div class="odo"><span class="dm">${Math.round(b.odo)}</span><span class="lab">km</span></div>
   <form class="ride" id="ride"><input id="rkm" type="number" inputmode="decimal" min="0" step="0.1" placeholder="+ km" aria-label="Ride distance in km"><button class="btn pri">Log</button></form></div></article>
- <article class="blk"><div class="hd2"><span class="lab">Next up</span><span class="lab">${due.length} items</span></div>${due.slice(0,3).map(d=>taskHTML(d[0],b,true)).join('')}</article>
- <article class="blk"><div class="hd2"><span class="lab">Last 30 days</span>${b.log.length?`<button class="lnkm${armed===cur?' arm':''}" data-clear="${cur}">${armed===cur?'Confirm clear':'Clear history'}</button>`:''}</div><div class="nums"><div><b class="dm">${Math.round(rideKm)}</b><span class="lab">km logged</span></div><div><b class="dm">${done}</b><span class="lab">services</span></div><div><b class="dm ${nOver?'over':''}">${nOver}</b><span class="lab">overdue</span></div></div>
-  <span class="lab">${nSoon?`<span style="color:var(--acc)">${nSoon} due soon</span>`:'Nothing due soon'}</span></article>
- <article class="blk"><div class="hd2"><span class="lab">Parts · ${B.cats.length} groups</span></div><div class="cg">${B.cats.map(c=>{const w=worst(catTasks(c.id,b),b);return `<button data-cat="${c.id}"><span class="dot ${w}"></span>${esc(c.name)}</button>`}).join('')}</div></article>`}
+ <article class="blk"><div class="hd2"><span class="lab">Next up</span><span class="lab">${due.length} items</span></div>${due.slice(0,3).map(d=>taskHTML(d[0],b,true)).join('')}</article>`}
 function overviewDock(){const since=ago(30);let km30=0,svc=0,over=0,soon=0;const all=[];
  const cards=IDS.map((id,i)=>{const b=S.bikes[id],B=BIKES[id];const st=b.tasks.map(t=>[t,stat(t,b)]);
   const o=st.filter(x=>x[1].cls==='over').length,so=st.filter(x=>x[1].cls==='soon').length;over+=o;soon+=so;
@@ -554,13 +563,14 @@ function overviewDock(){const since=ago(30);let km30=0,svc=0,over=0,soon=0;const
  return cards.join('')}
 function render(){renderBikes();
  const rk=document.activeElement&&document.activeElement.id==='rkm'?$('#rkm').value:null;
- $('#dock').innerHTML=overview?overviewDock():dockHTML();$('#dock').classList.toggle('ov',overview);if(rk!=null){$('#rkm').value=rk;$('#rkm').focus()}
+ $('#dock').innerHTML=overview?overviewDock():dockHTML();$('#dock').classList.toggle('ov',overview);document.documentElement.classList.toggle('ovw',overview);if(overview)$('#dock').classList.remove('has3');if(rk!=null){$('#rkm').value=rk;$('#rkm').focus()}
  {const dh=$('#dock').offsetHeight;if(dh!==lastDock){lastDock=dh;document.documentElement.style.setProperty('--dock',dh+'px');if(typeof size==='function'){size();if(!selCat)resetView()}}}
  layer('acct',showAcct?acctCard():null,'acct',true);
  if(overview){layer('bike',null);layer('cat',null);layer('part',null);renderPins();return}
  const c1=layer('bike',showDet?bikeCard():null,cur,true);
  const c2=layer('cat',selCat?catCard():null,cur+selCat,openCat);
  const c3=layer('part',selPart?partCard():null,cur+selPart,openPart);
+ $('#dock').classList.toggle('has3',!!(showDet||selCat||selPart||showAcct));
  if(c1){c1.classList.toggle('under',!!selCat);c1.classList.toggle('under2',!!selPart)}c2&&c2.classList.toggle('under',!!selPart);
  renderPins()}
 
