@@ -28,7 +28,7 @@ LAYOUT: thin top bar; centred stage; four bottom blocks (a scroller on phones); 
 */
 :root{color-scheme:light;--bg:#ebebea;--ink:#111;--mute:#76746f;--card:rgba(255,255,255,.95);--card2:#fff;--line:rgba(0,0,0,.09);--chip:rgba(0,0,0,.05);--acc:#c08400;--bad:#d71921;--dot:rgba(0,0,0,.24);
  --serif:Newsreader,Georgia,serif;--mono:'Space Mono',ui-monospace,monospace;--dm:Doto,'Space Mono',monospace;--sans:Archivo,system-ui,sans-serif;--dock:190px}
-:root.dk{color-scheme:dark;--bg:#0d0d0d;--ink:#f2f2f2;--mute:#8b8b8b;--card:rgba(27,27,27,.95);--card2:#232323;--line:rgba(255,255,255,.08);--chip:rgba(255,255,255,.06);--acc:#ffc21a;--bad:#ff3b3b;--dot:rgba(255,255,255,.2)}
+:root.dk{color-scheme:dark;--bg:#161616;--ink:#f2f2f2;--mute:#8b8b8b;--card:rgba(27,27,27,.95);--card2:#232323;--line:rgba(255,255,255,.08);--chip:rgba(255,255,255,.06);--acc:#ffc21a;--bad:#ff3b3b;--dot:rgba(255,255,255,.2)}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}html.bleed body{height:calc(100lvh + var(--bt) + var(--bb));overflow-x:hidden;overflow-y:visible}html.bleed{--bt:90px;--bb:170px;overscroll-behavior:none;scrollbar-width:none}html.bleed::-webkit-scrollbar{display:none}
 body{margin:0;-webkit-tap-highlight-color:transparent;overscroll-behavior:none;background:var(--bg) radial-gradient(circle,var(--dot) 1.1px,transparent 1.7px) center/120px 120px;color:var(--ink);font:15px/1.5 var(--sans);overflow:hidden}
@@ -935,11 +935,11 @@ function applyLit(){const v=lit.v;
   m.root.traverse(o=>{if(o.isMesh&&o.userData.glow)paint(o)})}}
 let dotTex=null;
 function dotBg(){const pr=R.getPixelRatio(),w=Math.round(canvas.clientWidth*pr),h=Math.round(canvas.clientHeight*pr);
- const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.fillStyle='#0d0d0d';x.fillRect(0,0,w,h);
+ const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.fillStyle='#161616';x.fillRect(0,0,w,h);
  x.fillStyle='rgba(255,255,255,.2)';const g=120*pr,cx=w/2,cy=h/2;
  for(let X=cx-Math.ceil(cx/g)*g;X<w;X+=g)for(let Y=cy-Math.ceil(cy/g)*g;Y<h;Y+=g){x.beginPath();x.arc(X,Y,1.2*pr,0,7);x.fill()}
  dotTex&&dotTex.dispose();dotTex=new THREE.CanvasTexture(c);dotTex.colorSpace=THREE.SRGBColorSpace;return dotTex}
-const darkFloor=new THREE.Mesh(new THREE.CircleGeometry(4,96),new THREE.MeshStandardMaterial({color:0x1a1a1a,roughness:.9,metalness:0,transparent:true,alphaMap:(()=>{const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d'),g=x.createRadialGradient(128,128,20,128,128,128);g.addColorStop(0,'#fff');g.addColorStop(.55,'#888');g.addColorStop(1,'#000');x.fillStyle=g;x.fillRect(0,0,256,256);return new THREE.CanvasTexture(c)})()}));
+const darkFloor=new THREE.Mesh(new THREE.CircleGeometry(4,96),new THREE.MeshStandardMaterial({color:0x262626,roughness:.9,metalness:0,transparent:true,alphaMap:(()=>{const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d'),g=x.createRadialGradient(128,128,20,128,128,128);g.addColorStop(0,'#fff');g.addColorStop(.55,'#888');g.addColorStop(1,'#000');x.fillStyle=g;x.fillRect(0,0,256,256);return new THREE.CanvasTexture(c)})()}));
 darkFloor.rotation.x=-Math.PI/2;darkFloor.position.y=-.001;darkFloor.receiveShadow=true;darkFloor.visible=false;scene.add(darkFloor);
 darkFloor.material.onBeforeCompile=sh=>{Object.assign(sh.uniforms,reflU);
  sh.vertexShader='uniform mat4 reflMat;\nvarying vec4 vRefl;\nvarying vec3 vFW;\n'+sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\n vFW=(modelMatrix*vec4(transformed,1.0)).xyz;vRefl=reflMat*vec4(vFW,1.0);');
@@ -947,7 +947,7 @@ darkFloor.material.onBeforeCompile=sh=>{Object.assign(sh.uniforms,reflU);
 function setTheme(d,user){dark=d;const r=document.documentElement;
  if(user){chosen=true;try{localStorage.setItem('garage-theme',d?'dark':'light')}catch(e){}}
  r.classList.toggle('dk',d);$('#mode').setAttribute('aria-label',d?'Switch to light mode':'Switch to dark mode');
- tween(key,{intensity:d?1:1.5},700);tween(rim,{intensity:d?.55:.8},700);tween(hemi,{intensity:d?.08:.4},700);tween(fill,{intensity:d?.25:.9},700);tween(scene,{environmentIntensity:d?.55:1.15},700);
+ tween(key,{intensity:d?1.3:1.5},700);tween(rim,{intensity:d?.7:.8},700);tween(hemi,{intensity:d?.16:.4},700);tween(fill,{intensity:d?.45:.9},700);tween(scene,{environmentIntensity:d?.8:1.15},700);
  rim.color.setHex(d?0xdde3ff:0xfff1e6);scene.background=null;bloom.enabled=d;darkFloor.visible=d;floor.visible=!d;csPlane.material.opacity=d?.9:.6;applyEnv();ptDirty();tween(lit,{v:d?1:0},d?900:400)}
 let chosen=false,saved=null;try{saved=localStorage.getItem('garage-theme')}catch(e){}if(saved)chosen=true;
 const isDark=()=>{if(chosen)return dark;const t=document.documentElement.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches};
