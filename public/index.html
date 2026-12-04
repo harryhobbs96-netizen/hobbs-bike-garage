@@ -609,7 +609,7 @@ if(ao){ao.blendIntensity=.8;ao.updateGtaoMaterial({radius:.12,distanceExponent:1
  const hid=[],ov=ao.overrideVisibility.bind(ao),rv=ao.restoreVisibility.bind(ao);
  ao.overrideVisibility=()=>{ov();scene.traverse(o=>{if(o.isMesh&&o.visible&&o.material&&o.material.transparent){o.visible=false;hid.push(o)}})};
  ao.restoreVisibility=()=>{rv();while(hid.length)hid.pop().visible=true};composer.addPass(ao)}
-const bloom=new UnrealBloomPass(new THREE.Vector2(256,256),.5,.35,.95);bloom.enabled=false;composer.addPass(bloom);composer.addPass(new OutputPass());
+const bloom=new UnrealBloomPass(new THREE.Vector2(256,256),.18,.15,2.2);bloom.enabled=false;composer.addPass(bloom);composer.addPass(new OutputPass());
 const key=new THREE.DirectionalLight(0xffffff,2.2);key.position.set(1.5,3.5,2.2);key.castShadow=true;key.shadow.mapSize.set(2048,2048);Object.assign(key.shadow.camera,{left:-2.8,right:2.8,top:2.2,bottom:-2.2,near:.5,far:8});key.shadow.radius=6;key.shadow.bias=-.0004;scene.add(key);
 const rim=new THREE.DirectionalLight(0xfff1e6,1.6);rim.position.set(-2.5,1.6,-2);scene.add(rim);
 const hemi=new THREE.HemisphereLight(0xffffff,0x444444,.6);scene.add(hemi);
@@ -706,10 +706,10 @@ function addDecal(root,mesh,pos,X,Z,size,mat,part,B){const Y=new THREE.Vector3()
  d.userData={part,cat:B.catOf[part],kc:B.cat[B.catOf[part]].color,base:{t:true,op:1,dw:false,em:0,ei:1}};root.add(d)}
 function finish(root,B){const p=B.paint;if(!p)return;const ray=new THREE.Raycaster(),meshes=[];
  root.traverse(o=>{if(!o.isMesh)return;if(p.re.test(o.name||'')){const m=o.material;m.color.set(p.color);m.metalness=p.metalness;m.roughness=p.roughness;m.metalnessMap=m.roughnessMap=null;
-   if('clearcoat' in m){m.clearcoat=1;m.clearcoatRoughness=.05}if(genUV(o,'box',1/.02)){m.normalMap=detail('flake');m.normalScale.set(.1,.1)}m.needsUpdate=true}meshes.push(o)});
+   if('clearcoat' in m){m.clearcoat=1;m.clearcoatRoughness=.14}if(genUV(o,'box',1/.02)){m.normalMap=detail('flake');m.normalScale.set(.1,.1)}m.needsUpdate=true}meshes.push(o)});
  const frame=meshes.find(o=>/^frame_endurace/i.test(o.name||''));if(!frame)return;root.updateMatrixWorld(true);
  const off=root.position,W=v=>new THREE.Vector3(v[0]+off.x,v[1]+off.y,0);
- const gloss=new THREE.MeshPhysicalMaterial({transparent:true,depthWrite:false,roughness:.2,metalness:0,clearcoat:1,clearcoatRoughness:.04,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4});
+ const gloss=new THREE.MeshPhysicalMaterial({transparent:true,depthWrite:false,roughness:.2,metalness:0,clearcoat:1,clearcoatRoughness:.14,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4});
  for(const t of p.marks){const a=W(t.from),b=W(t.to),dir=b.clone().sub(a).normalize(),c=a.clone().lerp(b,t.at);
   const mat=gloss.clone();mat.map=decalTex(textCanvas(t.text,t.cw,t.ch,t.font,'#0c0c0c',t.track));
   for(const s of [1,-1]){ray.set(new THREE.Vector3(c.x,c.y,s),new THREE.Vector3(0,0,-s));const hit=ray.intersectObject(frame,false)[0];if(!hit)continue;
@@ -805,6 +805,7 @@ function build(id,root){const B=BIKES[id];const box=new THREE.Box3().setFromObje
   let pos;if(d.ring){const a=d.ang??.75,r=sz.y/2*d.ring;pos=new THREE.Vector3(ctr.x+Math.cos(a)*r,ctr.y+Math.sin(a)*r,bb.max.z)}
   else{const f=d.f||[.5,.5,.5];pos=new THREE.Vector3(bb.min.x+sz.x*f[0],bb.min.y+sz.y*f[1],bb.min.z+sz.z*f[2])}
   const cb=new THREE.Box3();cat.parts.forEach(p=>{if(parts[p.id].box)cb.union(parts[p.id].box)});pins[cat.id]={pos,box:cb.isEmpty()?bb:cb}}
+ root.traverse(o=>{const m=o.material;if(o.isMesh&&m&&m.clearcoat>0&&m.clearcoatRoughness<.12)m.clearcoatRoughness=.12});
  const lamps=addLamps(root,grp);detailize(root);finish(root,B);
  lastLit=-1;
  grp.visible=false;scene.add(grp);return models[id]={grp,root,parts,pins,lamps}}
@@ -903,14 +904,14 @@ const lit={v:0};let dark=false;
 function addLamps(root,grp){const L=[];const find=re=>{const ms=[];root.traverse(o=>{if(o.isMesh&&re.test(o.name||''))ms.push(o)});return ms};
  const box=ms=>{const b=new THREE.Box3();ms.forEach(m=>b.expandByObject(m));return b};
  const head=find(/headlamp.*(diffuser|lens)|knog_blinder_(lens|led|optic)/i),tail=find(/tail.?light.*(diffuser|lens)/i),leds=find(/level.?led|charge.indicator/i);
- head.forEach(m=>m.userData.glow={c:0xfff2df,i:9});tail.forEach(m=>{m.userData.glow={c:0xff1408,i:7};m.material.color.setHex(0xe6e4df);m.material.roughness=.35;m.material.transmission=0;});leds.forEach(m=>m.userData.glow={c:0xd6ffe6,i:3});
+ head.forEach(m=>m.userData.glow={c:0xfff2df,i:2.2});tail.forEach(m=>{m.userData.glow={c:0xff1408,i:2.6};m.material.color.setHex(0xe6e4df);m.material.roughness=.35;m.material.transmission=0;});leds.forEach(m=>m.userData.glow={c:0xd6ffe6,i:1.2});
  if(head.length){const p=box(head).getCenter(new THREE.Vector3()),f=Math.sign(p.x)||1;
   /* a modest 'be seen' lamp: narrow, aimed down, short throw, real shadows */
   const sp=new THREE.SpotLight(0xffefd6,0,3.4,.36,.9,1.7);sp.position.set(p.x+f*.025,p.y,p.z);sp.target.position.set(p.x+f*.95,0,p.z);
   sp.shadow.mapSize.set(1024,1024);sp.shadow.bias=-.0006;sp.shadow.normalBias=.01;sp.shadow.camera.near=.03;sp.shadow.camera.far=3.4;sp.shadow.radius=3;grp.add(sp,sp.target);
   /* a clip-on light (Knog) hangs clear of the frame: keep its glow small so it doesn't light the head tube behind it */
   const clip=head.some(m=>/knog/i.test(m.name)),halo=new THREE.PointLight(0xffefd6,0,clip?.1:.28,2);halo.position.set(p.x+f*(clip?.05:.03),p.y,p.z);grp.add(halo);
-  L.push({o:sp,max:16,sh:true},{o:halo,max:.25})}
+  L.push({o:sp,max:14,sh:true},{o:halo,max:.06})}
  if(tail.length){const p=box(tail).getCenter(new THREE.Vector3());
   const pl=new THREE.PointLight(0xff1a0c,0,.75,2);pl.position.copy(p);grp.add(pl);L.push({o:pl,max:.9})}
  return L}
@@ -931,7 +932,7 @@ darkFloor.material.onBeforeCompile=sh=>{Object.assign(sh.uniforms,reflU);
 function setTheme(d,user){dark=d;const r=document.documentElement;
  if(user){chosen=true;try{localStorage.setItem('garage-theme',d?'dark':'light')}catch(e){}}
  r.classList.toggle('dk',d);$('#mode').setAttribute('aria-label',d?'Switch to light mode':'Switch to dark mode');
- tween(key,{intensity:d?1:1.5},700);tween(rim,{intensity:d?1:.8},700);tween(hemi,{intensity:d?.08:.18},700);tween(scene,{environmentIntensity:d?.55:1.15},700);
+ tween(key,{intensity:d?1:1.5},700);tween(rim,{intensity:d?.55:.8},700);tween(hemi,{intensity:d?.08:.18},700);tween(scene,{environmentIntensity:d?.55:1.15},700);
  rim.color.setHex(d?0xdde3ff:0xfff1e6);scene.background=null;bloom.enabled=d;darkFloor.visible=d;floor.visible=!d;csPlane.material.opacity=d?.9:.6;applyEnv();ptDirty();tween(lit,{v:d?1:0},d?900:400)}
 let chosen=false,saved=null;try{saved=localStorage.getItem('garage-theme')}catch(e){}if(saved)chosen=true;
 const isDark=()=>{if(chosen)return dark;const t=document.documentElement.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches};
