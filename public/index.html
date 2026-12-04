@@ -208,6 +208,7 @@ import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
 import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
 import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
+import {FullScreenQuad} from 'three/addons/postprocessing/Pass.js';
 import {GTAOPass} from 'three/addons/postprocessing/GTAOPass.js';
 import {EXRLoader} from 'three/addons/loaders/EXRLoader.js';
 import {HorizontalBlurShader} from 'three/addons/shaders/HorizontalBlurShader.js';
@@ -227,7 +228,7 @@ const fmtDate=s=>parseYmd(s).toLocaleDateString('en-GB',{day:'numeric',month:'sh
 /* ---------- bikes, categories, parts ---------- */
 const P=(id,name,note,at)=>({id,name,note:note||'',at:at===undefined?undefined:at});
 const BIKES={
- canyon:{name:'Canyon Endurace',sub:'CF SLX 8 Di2 · 2027',file:'models/canyon.json?v=b6053fc2',
+ canyon:{name:'Canyon Endurace',sub:'CF SLX 8 Di2 · 2027',paint:{re:/^(frame_endurace|fork_fk0165)/i,color:'#d0bea6'},file:'models/canyon.json?v=3c0ddfb1',
   cats:[
    {id:'frame',name:'Frame & fork',color:0x9aa3ad,pin:{of:'frame',f:[.47,.9,.5]},parts:[P('frame','Frame','Endurace CF SLX, size M, with down tube storage hatch'),P('fork','Fork & headset','FK0165 CF disc')]},
    {id:'train',name:'Drivetrain',color:0xb483ff,pin:{of:'chain'},parts:[P('chain','Chain','Shimano CN-M8100, 116 links'),P('cassette','Cassette','11–34, 12-speed'),P('crank','Crankset','Ultegra 50/34, 165 mm'),P('rd','Rear derailleur','Ultegra Di2'),P('fd','Front derailleur','Ultegra Di2')]},
@@ -636,16 +637,20 @@ function bakeCS(){let s='';for(const k in models){const g=models[k].grp;if(g.vis
  csBlur(1.6);csBlur(.6);R.setRenderTarget(null);R.setClearAlpha(ca);R.shadowMap.autoUpdate=au;hide.forEach((o,i)=>o.visible=vis[i])}
 
 /* dark mode floor: a soft, blurred mirror of the bike (desktop), drawn into the floor material */
-const REFL=DESKTOP,reflRT=new THREE.WebGLRenderTarget(1,1,{type:THREE.HalfFloatType});reflRT.texture.generateMipmaps=true;reflRT.texture.minFilter=THREE.LinearMipmapLinearFilter;
-const mirror=new THREE.PerspectiveCamera(),reflM=new THREE.Matrix4(),reflU={tRefl:{value:reflRT.texture},reflMat:{value:reflM},reflK:{value:0}};
+const REFL=DESKTOP,reflRT=new THREE.WebGLRenderTarget(1,1,{type:THREE.HalfFloatType}),reflA=new THREE.WebGLRenderTarget(1,1,{type:THREE.HalfFloatType}),reflB=new THREE.WebGLRenderTarget(1,1,{type:THREE.HalfFloatType});
+/* satin finish: the mirror image is blurred at quarter size with a wide gaussian before the floor uses it */
+const reflQ=new FullScreenQuad(),reflH=new THREE.ShaderMaterial(HorizontalBlurShader),reflV=new THREE.ShaderMaterial(VerticalBlurShader);
+function reflBlur(src,dst,mat,u,amt,size){mat.uniforms.tDiffuse.value=src.texture;mat.uniforms[u].value=amt/size;reflQ.material=mat;R.setRenderTarget(dst);reflQ.render(R)}
+const mirror=new THREE.PerspectiveCamera(),reflM=new THREE.Matrix4(),reflU={tRefl:{value:reflB.texture},reflMat:{value:reflM},reflK:{value:0}};
 const _rot=new THREE.Matrix4(),_look=new THREE.Vector3();
-function renderRefl(){const on=REFL&&dark;reflU.reflK.value=on?.13:0;if(!on)return;
+function renderRefl(){const on=REFL&&dark;reflU.reflK.value=on?.3:0;if(!on)return;
  mirror.copy(cam);_rot.extractRotation(cam.matrixWorld);_look.set(0,0,-1).applyMatrix4(_rot).add(cam.position);
  mirror.position.set(cam.position.x,-cam.position.y,cam.position.z);mirror.up.set(0,1,0).applyMatrix4(_rot);mirror.up.y*=-1;mirror.lookAt(_look.x,-_look.y,_look.z);
  mirror.projectionMatrix.copy(cam.projectionMatrix);mirror.projectionMatrixInverse.copy(cam.projectionMatrixInverse);mirror.updateMatrixWorld();
  reflM.set(.5,0,0,.5,0,.5,0,.5,0,0,.5,.5,0,0,0,1).multiply(mirror.projectionMatrix).multiply(mirror.matrixWorldInverse);
  const hide=[floor,darkFloor,csPlane],vis=hide.map(o=>o.visible),au=R.shadowMap.autoUpdate;hide.forEach(o=>o.visible=false);R.shadowMap.autoUpdate=false;
- R.setRenderTarget(reflRT);R.clear();R.render(scene,mirror);R.setRenderTarget(null);R.shadowMap.autoUpdate=au;hide.forEach((o,i)=>o.visible=vis[i])}
+ R.setRenderTarget(reflRT);R.clear();R.render(scene,mirror);
+ const w=reflA.width,h=reflA.height;reflBlur(reflRT,reflA,reflH,'h',2.2,w);reflBlur(reflA,reflB,reflV,'v',2.2,h);reflBlur(reflB,reflA,reflH,'h',1.2,w);reflBlur(reflA,reflB,reflV,'v',1.2,h);R.setRenderTarget(null);R.shadowMap.autoUpdate=au;hide.forEach((o,i)=>o.visible=vis[i])}
 
 /* surface detail: tiny procedural normal maps (nothing to download), on UVs generated from each part's own geometry */
 function nrmTex(size,h,k){const H=new Float32Array(size*size);for(let y=0;y<size;y++)for(let x=0;x<size;x++)H[y*size+x]=h(x/size,y/size);
@@ -671,11 +676,22 @@ function genUV(o,mode,perM){const g=o.geometry,P=g.attributes.position,N=g.attri
   else{if(N)n.fromBufferAttribute(N,i);else n.set(0,0,1);const X=Math.abs(n.x),Y=Math.abs(n.y),Z=Math.abs(n.z);
    if(X>=Y&&X>=Z){uv[i*2]=v.z*s;uv[i*2+1]=v.y*s}else if(Y>=Z){uv[i*2]=v.x*s;uv[i*2+1]=v.z*s}else{uv[i*2]=v.x*s;uv[i*2+1]=v.y*s}}}
  g.setAttribute('uv1',new THREE.BufferAttribute(uv,2));return true}
-function detailize(root){root.traverse(o=>{if(!o.isMesh||!o.material||o.material.normalMap)return;const n=o.name||'';let k=null,perM=1,ns=.3;
+function detailize(root){root.traverse(o=>{if(o.isMesh&&/tyre|sidewall/i.test(o.name||''))o.userData.rubber=true});root.traverse(o=>{if(!o.isMesh||!o.material||o.material.normalMap)return;const n=o.name||'';let k=null,perM=1,ns=.3;
  if(/pace_cp0048_core_basebar|seatpost_sp0093/i.test(n)){k='carbon';perM=1/.03;ns=.18}                 // raw carbon bar and seatpost: twill under the clearcoat
  else if(/rotor/i.test(n)&&!/spider|bolt|screw/i.test(n)){k='turned';perM=1/.02;ns=.35}                 // brake rotors: fine turned rings
- else if(/^(front|rear)_tyre$/i.test(n)){k='grain';perM=1/.03;ns=.3;const m=o.material;m.metalnessMap=m.roughnessMap=null;m.metalness=0;m.roughness=.82} // slick road tyres: matte rubber with a fine grain
- if(!k||!genUV(o,k==='turned'?'polar':'box',perM))return;o.material.normalMap=detail(k);o.material.normalScale.set(ns,ns);o.material.needsUpdate=true})}
+ else if(/^(front|rear)_tyre$/i.test(n)){k='grain';perM=1/.03;ns=.3}                                     // slick road tyres: fine grain (see rubberize)
+ if(!k||!genUV(o,k==='turned'?'polar':'box',perM))return;o.material.normalMap=detail(k);o.material.normalScale.set(ns,ns);o.material.needsUpdate=true});
+ root.traverse(o=>{if(o.isMesh&&o.userData.rubber)rubberize(o)})}
+
+/* rubber: matte, low-reflectance tyres with a soft sheen at grazing angles, varied roughness and a fine grain */
+const RUBR=(()=>{const n=256,d=new Uint8Array(n*n*4);for(let y=0;y<n;y++)for(let x=0;x<n;x++){const v=.72+.2*vnoise(x/n*24,y/n*24,24)+.06*vnoise(x/n*96,y/n*96,96),i=(y*n+x)*4;d[i]=d[i+1]=d[i+2]=v*255;d[i+3]=255}
+ const t=new THREE.DataTexture(d,n,n);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;t.channel=1;t.needsUpdate=true;return t})();
+function rubberize(o){const s=o.material;if(!s||!s.isMeshStandardMaterial)return;if(!o.geometry.attributes.uv1&&!genUV(o,'box',1/.03))return;
+ const m=new THREE.MeshPhysicalMaterial();THREE.MeshStandardMaterial.prototype.copy.call(m,s);m.defines={STANDARD:'',PHYSICAL:''};
+ m.metalness=0;m.metalnessMap=null;m.roughness=1;m.roughnessMap=RUBR;
+ if(!m.normalMap){m.normalMap=detail('grain');m.normalScale.set(.3,.3)}
+ m.color.multiplyScalar(.85);m.specularIntensity=.32;m.envMapIntensity=.55;m.sheen=.45;m.sheenRoughness=.7;m.sheenColor.set(0x4a4a4a);
+ o.material=m;s.dispose()}
 
 /* film grain for the lens overlay: a small noise tile made once, no download */
 {const c=document.createElement('canvas');c.width=c.height=180;const x=c.getContext('2d'),im=x.createImageData(180,180);
@@ -752,6 +768,8 @@ function build(id,root){const B=BIKES[id];const box=new THREE.Box3().setFromObje
   else{const f=d.f||[.5,.5,.5];pos=new THREE.Vector3(bb.min.x+sz.x*f[0],bb.min.y+sz.y*f[1],bb.min.z+sz.z*f[2])}
   const cb=new THREE.Box3();cat.parts.forEach(p=>{if(parts[p.id].box)cb.union(parts[p.id].box)});pins[cat.id]={pos,box:cb.isEmpty()?bb:cb}}
  const lamps=addLamps(root,grp);detailize(root);
+ // a warmer champagne than the model's own paint, which reads grey under the studio light
+ if(B.paint){root.traverse(o=>{if(o.isMesh&&B.paint.re.test(o.name||''))o.material.color.set(B.paint.color)})}
  lastLit=-1;
  grp.visible=false;scene.add(grp);return models[id]={grp,root,parts,pins,lamps}}
 
@@ -832,7 +850,7 @@ function frame(){const w=canvas.clientWidth,H=canvas.clientHeight,top=-canvas.ge
 let lockY=null;
 function settle(){const bt=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--bt'))||0;lockY=bt||null;if(bt&&Math.abs(scrollY-bt)>.5)scrollTo(0,bt)}
 addEventListener('scroll',()=>{if(lockY!=null&&Math.abs(scrollY-lockY)>.5)scrollTo(0,lockY)},{passive:true});
-function size(){settle();const{w,H,top,lim}=frame();R.setSize(w,H,false);composer.setPixelRatio(R.getPixelRatio());composer.setSize(w,H);if(REFL){const pr=R.getPixelRatio();reflRT.setSize(Math.max(1,w*pr/2|0),Math.max(1,H*pr/2|0))}ptDirty();
+function size(){settle();const{w,H,top,lim}=frame();R.setSize(w,H,false);composer.setPixelRatio(R.getPixelRatio());composer.setSize(w,H);if(REFL){const pr=R.getPixelRatio();reflRT.setSize(Math.max(1,w*pr/2|0),Math.max(1,H*pr/2|0));reflA.setSize(Math.max(1,w*pr/5|0),Math.max(1,H*pr/5|0));reflB.setSize(Math.max(1,w*pr/5|0),Math.max(1,H*pr/5|0))}ptDirty();
  cam.aspect=w/H;cam.setViewOffset(w,H,0,H/2-(top+lim/2),w,H)}
 const fitD=()=>{const t=Math.tan(THREE.MathUtils.degToRad(cam.fov/2)),{w,H,lim}=frame();
  return Math.max(3.2,1.08*H/(t*w),.72*H/(t*Math.max(lim-70,.3*innerHeight)))};
@@ -869,8 +887,8 @@ function dotBg(){const pr=R.getPixelRatio(),w=Math.round(canvas.clientWidth*pr),
 const darkFloor=new THREE.Mesh(new THREE.CircleGeometry(4,96),new THREE.MeshStandardMaterial({color:0x1a1a1a,roughness:.9,metalness:0,transparent:true,alphaMap:(()=>{const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d'),g=x.createRadialGradient(128,128,20,128,128,128);g.addColorStop(0,'#fff');g.addColorStop(.55,'#888');g.addColorStop(1,'#000');x.fillStyle=g;x.fillRect(0,0,256,256);return new THREE.CanvasTexture(c)})()}));
 darkFloor.rotation.x=-Math.PI/2;darkFloor.position.y=-.001;darkFloor.receiveShadow=true;darkFloor.visible=false;scene.add(darkFloor);
 darkFloor.material.onBeforeCompile=sh=>{Object.assign(sh.uniforms,reflU);
- sh.vertexShader='uniform mat4 reflMat;\nvarying vec4 vRefl;\n'+sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\n vRefl=reflMat*modelMatrix*vec4(transformed,1.0);');
- sh.fragmentShader='uniform sampler2D tRefl;\nuniform float reflK;\nvarying vec4 vRefl;\n'+sh.fragmentShader.replace('#include <opaque_fragment>','outgoingLight+=texture(tRefl,vRefl.xy/vRefl.w,3.5).rgb*reflK;\n#include <opaque_fragment>')};
+ sh.vertexShader='uniform mat4 reflMat;\nvarying vec4 vRefl;\nvarying vec3 vFW;\n'+sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\n vFW=(modelMatrix*vec4(transformed,1.0)).xyz;vRefl=reflMat*vec4(vFW,1.0);');
+ sh.fragmentShader='uniform sampler2D tRefl;\nuniform float reflK;\nvarying vec4 vRefl;\nvarying vec3 vFW;\n'+sh.fragmentShader.replace('#include <opaque_fragment>','outgoingLight+=texture(tRefl,vRefl.xy/vRefl.w).rgb*reflK*(1.0-smoothstep(.6,2.2,length(vFW.xz)));\n#include <opaque_fragment>')};
 function setTheme(d,user){dark=d;const r=document.documentElement;
  if(user){chosen=true;try{localStorage.setItem('garage-theme',d?'dark':'light')}catch(e){}}
  r.classList.toggle('dk',d);$('#mode').setAttribute('aria-label',d?'Switch to light mode':'Switch to dark mode');
