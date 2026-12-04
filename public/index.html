@@ -854,10 +854,10 @@ function focusSet(){if(!shown||overview)return null;const B=B_();
  if(selCat)return new Set(B.cat[selCat].parts.map(x=>x.id));return null}
 function applyView(){const fs=overview?null:focusSet();const list=overview?Object.values(models):shown?[shown]:[];
  for(const md of list)md.root.traverse(o=>{if(!o.isMesh)return;const m=o.material,b=o.userData.base;const inF=!fs||(o.userData.part&&fs.has(o.userData.part));
-  if(inF){m.transparent=b.t;m.opacity=b.op;m.depthWrite=b.dw}else{m.transparent=true;m.opacity=.07;m.depthWrite=false}
+  if(inF){m.transparent=b.t;m.opacity=b.op;m.depthWrite=b.dw}else{m.transparent=true;m.opacity=.03;m.depthWrite=false}
   o.userData.sel=!!fs&&inF;if(!o.userData.noShadow)o.castShadow=inF;paint(o);m.needsUpdate=true});csSig=''}
 // with a component selected only the selected parts cast shadows (floor, contact and lamp shadows); the faded rest casts none
-function paint(o){const m=o.material,b=o.userData.base,g=o.userData.glow;if(!m.emissive)return;
+function paint(o){const m=o.material,b=o.userData.base,g=o.userData.glow;if(!m.emissive)return;if(g&&g.off)m.color.copy(g.off).lerp(g.on,lit.v);
  if(g&&lit.v>0){m.emissive.setHex(g.c);m.emissiveIntensity=g.i*lit.v}
  else if(keyOn&&o.userData.kc!=null){m.emissive.setHex(o.userData.kc);m.emissiveIntensity=dark?.45:.6}
  else{m.emissive.setHex(b.em);m.emissiveIntensity=b.ei}}
@@ -919,7 +919,7 @@ const lit={v:0};let dark=false;
 function addLamps(root,grp){const L=[];const find=re=>{const ms=[];root.traverse(o=>{if(o.isMesh&&re.test(o.name||''))ms.push(o)});return ms};
  const box=ms=>{const b=new THREE.Box3();ms.forEach(m=>b.expandByObject(m));return b};
  const head=find(/headlamp.*(diffuser|lens)|knog_blinder_(lens|led|optic)/i),tail=find(/tail.?light.*(diffuser|lens)/i),leds=find(/level.?led|charge.indicator/i);
- head.forEach(m=>m.userData.glow={c:0xfff2df,i:4});tail.forEach(m=>{m.userData.glow={c:0xff1408,i:4};m.material.map=null;m.material.emissiveMap=null;m.material.color.setHex(0xe6e4df);m.material.roughness=.35;m.material.transmission=0;});leds.forEach(m=>m.userData.glow={c:0xd6ffe6,i:1.8});
+ head.forEach(m=>m.userData.glow={c:0xfff2df,i:4});tail.forEach(m=>{m.userData.glow={c:0xff1408,i:1.4,off:new THREE.Color(0xe6e4df),on:new THREE.Color(0xa00a05)};m.material.map=null;m.material.emissiveMap=null;m.material.color.setHex(0xe6e4df);m.material.roughness=.35;m.material.transmission=0;});leds.forEach(m=>m.userData.glow={c:0xd6ffe6,i:1.8});
  if(head.length){const p=box(head).getCenter(new THREE.Vector3()),f=Math.sign(p.x)||1;
   /* a modest 'be seen' lamp: narrow, aimed down, short throw, real shadows */
   const sp=new THREE.SpotLight(0xffefd6,0,3.4,.36,.9,1.7);sp.position.set(p.x+f*.025,p.y,p.z);sp.target.position.set(p.x+f*.95,0,p.z);
