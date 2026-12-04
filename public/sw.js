@@ -1,5 +1,5 @@
 // Bike Garage service worker: app shell offline, models and libraries cached after first load.
-const V = 'garage-2026-12-04h';
+const V = 'garage-2026-12-04i';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-180.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {

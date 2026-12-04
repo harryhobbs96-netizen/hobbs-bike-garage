@@ -30,9 +30,9 @@ LAYOUT: thin top bar; centred stage; four bottom blocks (a scroller on phones); 
  --serif:Newsreader,Georgia,serif;--mono:'Space Mono',ui-monospace,monospace;--dm:Doto,'Space Mono',monospace;--sans:Archivo,system-ui,sans-serif;--dock:190px}
 :root.dk{color-scheme:dark;--bg:#020202;--ink:#f2f2f2;--mute:#8b8b8b;--card:rgba(27,27,27,.95);--card2:#232323;--line:rgba(255,255,255,.08);--chip:rgba(255,255,255,.06);--acc:#ffc21a;--bad:#ff3b3b;--dot:rgba(255,255,255,.2)}
 *{box-sizing:border-box;min-width:0}
-html,body{height:100%;height:100lvh}
+html,body{height:100%}html.bleed body{height:calc(100lvh + var(--bt) + var(--bb));overflow-x:hidden;overflow-y:visible}html.bleed{--bt:90px;--bb:170px;overscroll-behavior:none;scrollbar-width:none}html.bleed::-webkit-scrollbar{display:none}
 body{margin:0;-webkit-tap-highlight-color:transparent;overscroll-behavior:none;background:var(--bg) radial-gradient(circle,var(--dot) 1.1px,transparent 1.7px) center/120px 120px;color:var(--ink);font:15px/1.5 var(--sans);overflow:hidden}
-#c{position:absolute;top:0;left:0;width:100%;height:100vh;height:100lvh;display:block;touch-action:none}
+#c{position:absolute;top:0;left:0;width:100%;height:100vh;height:calc(100lvh + var(--bt,0px) + var(--bb,0px));display:block;touch-action:none}
 button,input{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:2px solid var(--bad);outline-offset:2px}
@@ -40,7 +40,7 @@ button{cursor:pointer}
 .dm{font-family:var(--dm);font-weight:800;line-height:.9;letter-spacing:.02em;font-variant-numeric:tabular-nums}
 
 /* top bar */
-.top{position:absolute;inset:calc(env(safe-area-inset-top) + 14px) max(16px,2vw,env(safe-area-inset-right)) auto max(16px,2vw,env(safe-area-inset-left));z-index:5;display:flex;align-items:center;justify-content:space-between;gap:12px;pointer-events:none}
+.top{position:fixed;inset:calc(env(safe-area-inset-top) + 14px) max(16px,2vw,env(safe-area-inset-right)) auto max(16px,2vw,env(safe-area-inset-left));z-index:5;display:flex;align-items:center;justify-content:space-between;gap:12px;pointer-events:none}
 .top>*{pointer-events:auto}
 .tl-l,.tl-r{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
 h1{margin:0;font:400 27px/1 var(--serif);letter-spacing:-.01em}
@@ -56,12 +56,12 @@ h1{margin:0;font:400 27px/1 var(--serif);letter-spacing:-.01em}
 .af{display:grid;gap:8px;margin-top:10px}.af input{width:100%;font-size:16px;padding:9px 12px;border:0;border-radius:10px;background:var(--chip)}
 .af .row{margin-top:2px}.amsg{font-size:12.5px;color:var(--mute);margin:8px 0 0;line-height:1.45}.amsg.bad{color:var(--bad)}
 .mode .sun{display:none}:root.dk .mode .sun{display:block}:root.dk .mode .moon{display:none}
-.legend{position:absolute;left:50%;transform:translateX(-50%);top:58px;z-index:5;display:flex;flex-wrap:wrap;justify-content:center;gap:4px;width:min(760px,calc(100vw - 32px))}
+.legend{position:fixed;left:50%;transform:translateX(-50%);top:58px;z-index:5;display:flex;flex-wrap:wrap;justify-content:center;gap:4px;width:min(760px,calc(100vw - 32px))}
 .lg{display:flex;align-items:center;gap:6px;min-height:26px;padding:2px 10px 2px 8px;border:0;border-radius:999px;background:var(--card);font:10.5px var(--mono);letter-spacing:.05em;text-transform:uppercase;color:var(--ink);white-space:nowrap;animation:in .3s both}
 .lg i{width:7px;height:7px;border-radius:50%}.lg.on{box-shadow:inset 0 0 0 1px var(--ink)}
 
 /* pins */
-#pins{position:absolute;top:0;left:0;width:100%;height:100vh;height:100lvh;overflow:hidden;pointer-events:none;z-index:3}
+#pins{position:absolute;top:0;left:0;width:100%;height:100vh;height:calc(100lvh + var(--bt,0px) + var(--bb,0px));overflow:hidden;pointer-events:none;z-index:3}
 .pin{position:absolute;left:0;top:0;display:flex;align-items:center;gap:6px;padding:0;border:0;background:none;transform:translate(-14px,-14px);opacity:0;pointer-events:none;transition:opacity .25s}
 .pin.near{pointer-events:auto}
 .pin i{position:relative;width:28px;height:28px;display:grid;place-items:center;border-radius:50%}
@@ -151,7 +151,7 @@ dd input{text-align:right}
 .buy a{display:inline-flex;align-items:center;gap:5px;min-height:28px;padding:3px 11px;border-radius:999px;background:var(--ink);color:var(--bg);font:10.5px var(--mono);letter-spacing:.05em;text-transform:uppercase;text-decoration:none;white-space:nowrap}
 .buy a:hover{opacity:.85}.buy a span{opacity:.7}
 .empty{color:var(--mute);font-size:13px;margin:6px 0}
-.note{position:absolute;left:50%;transform:translateX(-50%);top:26px;z-index:4;font:10.5px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--mute);opacity:.7;white-space:nowrap}
+.note{position:fixed;left:50%;transform:translateX(-50%);top:26px;z-index:4;font:10.5px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--mute);opacity:.7;white-space:nowrap}
 #load{position:fixed;left:50%;top:45%;transform:translate(-50%,-50%);z-index:4;text-align:center;font:11px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--mute);transition:opacity .4s}
 #load .bar{width:180px;margin:10px auto 6px}
 #dock.ov{grid-template-columns:repeat(2,minmax(0,1fr));width:min(820px,calc(100vw - 32px))}
@@ -166,7 +166,7 @@ dd input{text-align:right}
  .bikes.open .bk:nth-child(2){animation-delay:.03s}.bikes.open .bk:nth-child(3){animation-delay:.06s}
  .tl-r{flex-direction:column;gap:6px}
  .tl-l{gap:8px}.legend{top:auto;bottom:calc(var(--dock) + 18px)}
- #dock{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;width:100vw;left:0;transform:none;padding:0 0 0 12px;scroll-padding-inline:12px;bottom:calc(env(safe-area-inset-bottom) + 8px);scrollbar-width:none}
+ #dock{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;width:100vw;left:0;transform:none;padding:0 0 0 12px;scroll-padding-inline:12px;touch-action:pan-x;bottom:calc(env(safe-area-inset-bottom) + 8px);scrollbar-width:none}
  #dock::-webkit-scrollbar{display:none}
  .blk{flex:0 0 82vw;scroll-snap-align:center;min-height:150px}
  #dock.ov{width:100vw}
@@ -179,6 +179,7 @@ dd input{text-align:right}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script>/* Phones: let the scene run behind Safari's status bar and toolbar. Safari only draws page content there once the page is scrolled, so the page gets a runway above and below and sits scrolled to the top of it. */try{if(window.top===window&&matchMedia('(pointer:coarse)').matches)document.documentElement.classList.add('bleed')}catch(e){}</script>
 </head>
 <body>
 <canvas id="c" aria-label="3D view of the selected bike. Drag to turn, scroll to zoom, click a part."></canvas>
@@ -692,13 +693,18 @@ canvas.addEventListener('pointerup',e=>{if(!down||(!shown&&!overview))return;con
  const hits=ray.intersectObject(shown.root,true).filter(h=>h.object.material.opacity>.5);
  const hit=hits.find(h=>h.object.userData.part);if(hit){const pid=hit.object.userData.part;choose(B_().catOf[pid],pid)}else if(selPart)choose(selCat,null);else if(selCat)choose(null,null);else ctl.autoRotate=true});
 
-// Space kept clear under the bike: from the top of the dock to the bottom of the canvas, which runs behind Safari's toolbars.
-function reserve(h){const d=$('#dock');if(!d||!d.offsetHeight)return 26;return Math.max(26,h-d.getBoundingClientRect().top+10)}
-function size(){const w=canvas.clientWidth,h=canvas.clientHeight,ph=w<=700;R.setSize(w,h,false);composer.setPixelRatio(R.getPixelRatio());composer.setSize(w,h);const P=0,V=reserve(h);
- cam.aspect=(w+P)/(h+V);cam.setViewOffset(w+P,h+V,P,V,w,h)}
-const fitD=()=>{const t=Math.tan(THREE.MathUtils.degToRad(cam.fov/2)),h=canvas.clientHeight,V=reserve(h);
- const usable=Math.max(.3,(h-V-70)/h);return Math.max(3.2,1.08/(t*cam.aspect),.72/(t*usable*h/(h+V)))};
-addEventListener('resize',size);if(window.ResizeObserver)new ResizeObserver(()=>size()).observe(canvas);size();
+// The canvas can be taller than the screen (behind Safari's bars). frame() gives the band the bike is centred in:
+// from the top of the visible screen to just above the dock, in canvas pixels.
+function frame(){const w=canvas.clientWidth,H=canvas.clientHeight,top=-canvas.getBoundingClientRect().top,d=$('#dock');
+ const lim=(d&&d.offsetHeight)?d.getBoundingClientRect().top-10:innerHeight-26;return{w,H,top,lim:Math.max(120,lim)}}
+let lockY=null;
+function settle(){const bt=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--bt'))||0;lockY=bt||null;if(bt&&Math.abs(scrollY-bt)>.5)scrollTo(0,bt)}
+addEventListener('scroll',()=>{if(lockY!=null&&Math.abs(scrollY-lockY)>.5)scrollTo(0,lockY)},{passive:true});
+function size(){settle();const{w,H,top,lim}=frame();R.setSize(w,H,false);composer.setPixelRatio(R.getPixelRatio());composer.setSize(w,H);
+ cam.aspect=w/H;cam.setViewOffset(w,H,0,H/2-(top+lim/2),w,H)}
+const fitD=()=>{const t=Math.tan(THREE.MathUtils.degToRad(cam.fov/2)),{w,H,lim}=frame();
+ return Math.max(3.2,1.08*H/(t*w),.72*H/(t*Math.max(lim-70,.3*innerHeight)))};
+addEventListener('resize',size);addEventListener('pageshow',size);if(window.ResizeObserver)new ResizeObserver(()=>size()).observe(canvas);size();
 const clock=new THREE.Clock();let lastLit=-1;
 R.setAnimationLoop(now=>{for(const t of [...tweens])t.step(performance.now());if(lit.v!==lastLit){lastLit=lit.v;applyLit()}const dt=clock.getDelta();ctl.update();if(dark)composer.render();else R.render(scene,cam);placePins()});
 
