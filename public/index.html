@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Garage">
+<meta name="theme-color" content="#0d0d0d">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+
+<title>Bike Garage</title>
+<meta name="description" content="A 3D garage for a Canyon Endurace and a Cowboy Cruiser: parts, spare part numbers and service timers.">
+<meta property="og:title" content="Bike Garage">
+<meta property="og:image" content="thumb.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400..700&family=Doto:wght@600..900&family=Newsreader:opsz,wght@6..72,400&family=Space+Mono&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: a precise, quiet object studio. Monochrome, one red for trouble, one yellow for soon.
+IDEA: a product page from a hardware maker crossed with a car's home screen: the bike on a dotted grid, a row of blocks along the bottom.
+PICTURE: the live bike, dead centre, slowly turning; dot pins; layered cards on the right.
+COLOUR and TYPE: near-black or paper white, dot grid, red #d71921, yellow. Newsreader serif titles, Doto dot-matrix numerals, Space Mono labels, Archivo body.
+LAYOUT: thin top bar; centred stage; four bottom blocks (a scroller on phones); detail cards stack top right.
+*/
+:root{color-scheme:light;--bg:#ebebea;--ink:#111;--mute:#76746f;--card:rgba(255,255,255,.95);--card2:#fff;--line:rgba(0,0,0,.09);--chip:rgba(0,0,0,.05);--acc:#c08400;--bad:#d71921;--dot:rgba(0,0,0,.24);
+ --serif:Newsreader,Georgia,serif;--mono:'Space Mono',ui-monospace,monospace;--dm:Doto,'Space Mono',monospace;--sans:Archivo,system-ui,sans-serif;--dock:190px}
+:root.dk{color-scheme:dark;--bg:#0d0d0d;--ink:#f2f2f2;--mute:#8b8b8b;--card:rgba(27,27,27,.95);--card2:#232323;--line:rgba(255,255,255,.08);--chip:rgba(255,255,255,.06);--acc:#ffc21a;--bad:#ff3b3b;--dot:rgba(255,255,255,.2)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;-webkit-tap-highlight-color:transparent;overscroll-behavior:none;background:var(--bg) radial-gradient(circle,var(--dot) 1.1px,transparent 1.7px) center/120px 120px;color:var(--ink);font:15px/1.5 var(--sans);overflow:hidden}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--bad);outline-offset:2px}
+.lab,.mono{font-family:var(--mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);font-weight:400}
+.dm{font-family:var(--dm);font-weight:800;line-height:.9;letter-spacing:.02em;font-variant-numeric:tabular-nums}
+
+/* top bar */
+.top{position:fixed;inset:calc(env(safe-area-inset-top) + 14px) max(16px,2vw,env(safe-area-inset-right)) auto max(16px,2vw,env(safe-area-inset-left));z-index:5;display:flex;align-items:center;justify-content:space-between;gap:12px;pointer-events:none}
+.top>*{pointer-events:auto}
+.tl-l,.tl-r{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+h1{margin:0;font:400 27px/1 var(--serif);letter-spacing:-.01em}
+.bikes{display:flex;gap:2px}
+.bk{display:flex;align-items:center;gap:7px;min-height:34px;padding:4px 10px;border:0;border-radius:999px;background:none;color:var(--mute);font:12px var(--mono);letter-spacing:.05em;text-transform:uppercase;white-space:nowrap}
+.bk:hover{color:var(--ink)}.bk[aria-pressed=true]{color:var(--ink);background:var(--card)}
+.dot{width:6px;height:6px;border-radius:50%;flex:none;background:var(--mute)}.dot.soon{background:var(--acc)}.dot.over{background:var(--bad)}.dot.ok{opacity:.4}.dot.none{background:none;box-shadow:inset 0 0 0 1px var(--mute);opacity:.5}
+.keyb,.mode{display:flex;align-items:center;gap:7px;min-height:34px;padding:4px 12px;border:0;border-radius:999px;background:var(--card);color:var(--mute);font:11px var(--mono);letter-spacing:.06em;text-transform:uppercase;white-space:nowrap}
+.mode{width:34px;padding:0;justify-content:center}
+.keyb:hover,.mode:hover{color:var(--ink)}.keyb[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.keyb svg{width:14px;height:14px}.mode svg{width:15px;height:15px}
+.acct{position:relative}.acct .sd{position:absolute;right:6px;top:6px;width:6px;height:6px;border-radius:50%;background:transparent}.acct.on .sd{background:#2fbf71}.acct.err .sd{background:var(--bad)}
+.af{display:grid;gap:8px;margin-top:10px}.af input{width:100%;font-size:16px;padding:9px 12px;border:0;border-radius:10px;background:var(--chip)}
+.af .row{margin-top:2px}.amsg{font-size:12.5px;color:var(--mute);margin:8px 0 0;line-height:1.45}.amsg.bad{color:var(--bad)}
+.mode .sun{display:none}:root.dk .mode .sun{display:block}:root.dk .mode .moon{display:none}
+.legend{position:fixed;left:50%;transform:translateX(-50%);top:58px;z-index:5;display:flex;flex-wrap:wrap;justify-content:center;gap:4px;width:min(760px,calc(100vw - 32px))}
+.lg{display:flex;align-items:center;gap:6px;min-height:26px;padding:2px 10px 2px 8px;border:0;border-radius:999px;background:var(--card);font:10.5px var(--mono);letter-spacing:.05em;text-transform:uppercase;color:var(--ink);white-space:nowrap;animation:in .3s both}
+.lg i{width:7px;height:7px;border-radius:50%}.lg.on{box-shadow:inset 0 0 0 1px var(--ink)}
+
+/* pins */
+#pins{position:fixed;inset:0;pointer-events:none;z-index:3}
+.pin{position:absolute;left:0;top:0;display:flex;align-items:center;gap:6px;padding:0;border:0;background:none;transform:translate(-14px,-14px);opacity:0;pointer-events:none;transition:opacity .25s}
+.pin.near{pointer-events:auto}
+.pin i{position:relative;width:28px;height:28px;display:grid;place-items:center;border-radius:50%}
+.pin i::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--ink);box-shadow:0 0 0 3px color-mix(in srgb,var(--bg) 70%,transparent);transition:transform .2s}
+.pin i::after{content:"";position:absolute;inset:4px;border-radius:50%;border:1.5px dotted var(--ink);opacity:0;transition:opacity .2s,transform .3s;transform:scale(.6)}
+.pin.soon i::before{background:var(--acc)}.pin.over i::before{background:var(--bad)}
+.pin.key i::before{background:var(--kc)}
+.pin:hover i::after,.pin.sel i::after{opacity:.8;transform:none}
+.pin span{opacity:0;transform:translateX(-3px);transition:.18s;padding:3px 8px;border-radius:4px;background:var(--ink);color:var(--bg);font:10.5px var(--mono);letter-spacing:.06em;text-transform:uppercase;white-space:nowrap}
+.pin:hover span,.pin:focus-visible span,.pin.sel span{opacity:1;transform:none}
+.pin:focus-visible{opacity:1!important;pointer-events:auto}
+
+/* bottom blocks */
+#dock{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 16px);z-index:4;width:min(1240px,calc(100vw - 32px));display:grid;grid-template-columns:1.15fr 1.25fr 1fr 1.15fr;gap:10px}
+.blk .meta{display:none}.blk .task{padding:7px 0}
+.blk{background:var(--card);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-radius:16px;padding:14px 16px;min-height:0;display:flex;flex-direction:column;gap:8px;overflow:hidden}
+.blk .hd2{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.blk h2{font:400 22px/1.05 var(--serif);margin:0}
+.odo{display:flex;align-items:baseline;gap:6px;margin-top:auto}.odo .dm{font-size:30px}
+.brow{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin-top:auto}
+.ride{display:flex;gap:6px;align-items:center}
+.ride input{width:84px;font-size:16px;padding:4px 10px;border:0;border-radius:999px;background:var(--chip);text-align:right}
+.nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:auto}
+.nums b{display:block;font-size:30px}.nums b.over{color:var(--bad)}.nums b.soon{color:var(--acc)}
+.cg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 10px}
+.cg button{display:flex;align-items:center;gap:7px;min-height:24px;padding:0;border:0;background:none;font:10.5px var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--ink);text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cg button:hover{color:var(--mute)}
+:root.ro .ride,:root.ro .ok-b,:root.ro [data-edit],:root.ro [data-clear],:root.ro [data-del],:root.ro #addf,:root.ro .addh{display:none!important}
+.lnkm[data-clear]{color:var(--mute)}.lnkm.arm{color:var(--bad)!important}.lnkm[data-clear]:hover{color:var(--bad)}
+.lnkm{border:0;background:none;padding:2px 0;font:11px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}.lnkm:hover{color:var(--ink)}
+
+/* layered cards */
+#stack{position:fixed;right:max(16px,2vw,env(safe-area-inset-right));top:calc(env(safe-area-inset-top) + 62px);bottom:calc(var(--dock) + 26px + env(safe-area-inset-bottom));width:min(340px,calc(100vw - 32px));z-index:6;pointer-events:none}
+.card{position:absolute;inset:0 0 auto 0;max-height:100%;overflow:auto;pointer-events:auto;background:var(--card);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-radius:16px;padding:14px 16px;box-shadow:0 14px 40px rgba(0,0,0,.14);transition:transform .45s cubic-bezier(.2,.8,.2,1),opacity .35s,filter .35s;overscroll-behavior:contain;font-size:14px}
+.card.in{animation:in .4s cubic-bezier(.2,.8,.2,1)}
+@keyframes in{from{transform:translate(24px,8px) scale(.97);opacity:0}}
+.card.under{transform:translate(-12px,10px) scale(.96);opacity:.5;filter:blur(1px);pointer-events:none}
+.card.under2{transform:translate(-22px,18px) scale(.93);opacity:.3}
+.card.acct{z-index:3;background:var(--card2)}
+.card.cat{top:20px}.card.part{top:40px;background:var(--card2)}
+.card:not(.open) .more{display:none}
+.hd{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.card h2{margin:0;font:400 22px/1.1 var(--serif)}
+h3{margin:14px 0 4px;font:11px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--mute);font-weight:400}
+.sub{color:var(--mute);font:11px var(--mono);letter-spacing:.05em;text-transform:uppercase;margin:4px 0 0}
+.sub b{font-weight:400}.sub .over{color:var(--bad)}.sub .soon{color:var(--acc)}
+.ic{flex:none;width:30px;height:30px;display:grid;place-items:center;border:0;border-radius:50%;background:none;color:var(--mute);padding:0}
+.ic:hover{background:var(--chip);color:var(--ink)}.ic svg{width:15px;height:15px;transition:transform .3s}
+.card.open .exp svg{transform:rotate(180deg)}
+.hb{display:flex;gap:2px}
+.ht{display:flex;align-items:center;gap:8px;min-width:0}.ht .ic{margin-left:-6px}
+.sw{flex:none;width:9px;height:9px;border-radius:50%}
+.task{padding:8px 0;border-top:1px solid var(--line)}
+.blk .task:first-of-type{border-top:0}
+.tr{display:flex;align-items:center;gap:8px}
+.tn{flex:1;font-weight:500;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tn button{all:unset;cursor:pointer}.tn button:hover{text-decoration:underline;text-underline-offset:3px}
+.tl{font:10.5px var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--mute);white-space:nowrap}
+.tl.soon{color:var(--acc)}.tl.over{color:var(--bad)}
+.ok-b{flex:none;width:24px;height:24px;margin:-4px -2px -4px 0;display:grid;place-items:center;border:1px dotted var(--mute);border-radius:50%;background:none;color:var(--mute);padding:0}
+.ok-b:hover{background:var(--ink);color:var(--bg);border:1px solid var(--ink)}.ok-b svg{width:11px;height:11px}
+.bar{height:3px;border-radius:2px;background:var(--chip);margin:6px 0 0;overflow:hidden}.bar i{display:block;height:100%;background:var(--ink);opacity:.45;border-radius:2px;transition:width .6s}
+.bar i.soon{background:var(--acc);opacity:1}.bar i.over{background:var(--bad);opacity:1}
+.meta{font-size:12px;color:var(--mute);display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center;margin-top:4px}
+.btn{min-height:30px;padding:4px 12px;border-radius:999px;border:0;background:var(--chip);font:11px var(--mono);letter-spacing:.06em;text-transform:uppercase}
+.btn:hover{background:var(--line)}.btn.pri{background:var(--ink);color:var(--bg)}
+.lnk{border:0;background:none;padding:2px 0;color:var(--mute);font-size:12px;text-decoration:underline;text-underline-offset:3px}
+dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 12px;margin:0;font-size:13px}
+dt{color:var(--mute);padding:5px 0;border-top:1px solid var(--line);white-space:nowrap;font:11px/1.9 var(--mono);text-transform:uppercase;letter-spacing:.04em}dd{margin:0;padding:5px 0;border-top:1px solid var(--line);text-align:right}
+dd input,.f input{width:100%;font-size:16px;padding:4px 8px;border:0;border-radius:6px;background:var(--chip)}
+dd input{text-align:right}
+.log{list-style:none;margin:0;padding:0;font-size:13px}.log li{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-top:1px solid var(--line)}.log time{color:var(--mute);white-space:nowrap;font:11px var(--mono)}
+.f{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr);gap:6px;margin-top:6px}.f label{font:10.5px var(--mono);text-transform:uppercase;color:var(--mute)}
+.row{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;align-items:center}
+.plist,.cats{margin-top:8px}
+.prow{display:flex;align-items:center;gap:9px;min-height:36px;padding:6px 6px;margin:0 -6px;width:calc(100% + 12px);border:0;border-top:1px solid var(--line);border-radius:0;background:none;text-align:left;font-size:13.5px}
+.prow:first-child{border-top:0}.prow:hover{background:var(--chip);border-radius:8px}
+.prow .pn{flex:1;min-width:0;font-weight:500}.prow .pn small{display:block;font-weight:400;font-size:12px;color:var(--mute);line-height:1.35;margin-top:1px}
+.hasbuy{font-style:normal;font-size:10px;color:var(--mute);margin-left:5px}
+.note2{margin:8px 0 2px;font-size:12.5px;color:var(--mute);line-height:1.45}.note2 small{display:block;margin-top:3px;font:10.5px var(--mono);text-transform:uppercase;letter-spacing:.04em}
+.spare{margin:10px 0 4px;padding:10px 11px;border-radius:12px;background:var(--chip)}
+.pnum{display:flex;align-items:flex-start;gap:8px}.lbl{flex:none;font:10.5px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--mute);padding-top:2px}
+.pv{flex:1;font-size:12.5px;font-weight:500;line-height:1.4;user-select:all}
+.cp{flex:none;width:24px;height:24px;display:grid;place-items:center;border:0;border-radius:6px;background:none;color:var(--mute);padding:0;margin:-3px -4px 0 0}
+.cp:hover{color:var(--ink);background:var(--card2)}.cp svg{width:13px;height:13px}.cp.done{color:var(--bad)}
+.tip{margin:6px 0 0;font-size:12px;color:var(--mute);line-height:1.4}
+.buy{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.buy a{display:inline-flex;align-items:center;gap:5px;min-height:28px;padding:3px 11px;border-radius:999px;background:var(--ink);color:var(--bg);font:10.5px var(--mono);letter-spacing:.05em;text-transform:uppercase;text-decoration:none;white-space:nowrap}
+.buy a:hover{opacity:.85}.buy a span{opacity:.7}
+.empty{color:var(--mute);font-size:13px;margin:6px 0}
+.note{position:fixed;left:50%;transform:translateX(-50%);top:26px;z-index:4;font:10.5px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--mute);opacity:.7;white-space:nowrap}
+#load{position:fixed;left:50%;top:45%;transform:translate(-50%,-50%);z-index:4;text-align:center;font:11px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--mute);transition:opacity .4s}
+#load .bar{width:180px;margin:10px auto 6px}
+#dock.ov{grid-template-columns:repeat(2,minmax(0,1fr));width:min(820px,calc(100vw - 32px))}
+@media(max-width:900px){#dock{grid-template-columns:repeat(2,minmax(0,1fr))}.blk{min-height:0}}
+@media(max-width:700px){
+ .top{inset:calc(env(safe-area-inset-top) + 8px) 12px auto;align-items:flex-start}.keyb{font-size:0;gap:0;padding:0;width:34px;justify-content:center}
+ .bikes{flex-direction:column;align-items:flex-start;gap:4px}
+ .bk{display:none;background:var(--card);min-height:36px;padding:4px 14px 4px 12px}
+ .bk[aria-pressed=true]{display:flex;order:-1}
+ .bk[aria-pressed=true]::after{content:"";width:6px;height:6px;margin-left:4px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:translateY(-2px) rotate(45deg);transition:transform .25s}
+ .bikes.open .bk{display:flex;animation:in .25s both}.bikes.open .bk[aria-pressed=true]::after{transform:translateY(1px) rotate(-135deg)}
+ .bikes.open .bk:nth-child(2){animation-delay:.03s}.bikes.open .bk:nth-child(3){animation-delay:.06s}
+ .tl-r{flex-direction:column;gap:6px}
+ .tl-l{gap:8px}.legend{top:auto;bottom:calc(var(--dock) + 18px)}
+ #dock{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;width:100vw;left:0;transform:none;padding:0 12px;bottom:calc(env(safe-area-inset-bottom) + 8px);scrollbar-width:none}
+ #dock::-webkit-scrollbar{display:none}
+ .blk{flex:0 0 82vw;scroll-snap-align:center;min-height:150px}
+ #stack{top:auto;bottom:0;right:0;left:0;width:auto;height:62vh;z-index:7}
+ .card{inset:auto 0 0 0;border-radius:18px 18px 0 0;max-height:100%;padding-bottom:calc(16px + env(safe-area-inset-bottom))}
+ .card.cat,.card.part{top:auto}.card.under{transform:translateY(-10px) scale(.97)}
+ .note{display:none}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body>
+<canvas id="c" aria-label="3D view of the selected bike. Drag to turn, scroll to zoom, click a part."></canvas>
+<div id="pins"></div>
+<header class="top">
+  <div class="tl-l"><nav class="bikes" id="bikes" aria-label="Bikes"></nav></div>
+  <div class="tl-r"><button class="mode acct" id="acct" aria-label="Editing and sync" title="Editing and sync"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10.5" width="14" height="9.5" rx="2.2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg><i class="sd"></i></button><button class="keyb" id="keyb" aria-pressed="false" title="Colour key parts by category"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5" opacity=".55"/></svg>Key parts</button><button class="mode" id="mode" aria-label="Switch to dark mode" title="Light / dark"><svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button></div>
+</header>
+<nav class="legend" id="legend" aria-label="Categories"></nav>
+<div id="load">Opening the garage<div class="bar"><i id="lbar" style="width:0"></i></div><div id="ltxt">&nbsp;</div></div>
+<div class="note" id="note" hidden></div>
+<section id="dock" aria-label="Bike overview"></section>
+<aside id="stack" aria-live="polite"></aside>
+
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
+import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
+import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
+import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const parseYmd=s=>{const [y,m,d]=String(s).split('-').map(Number);return new Date(y,(m||1)-1,d||1)};
+const today=()=>ymd(new Date());
+const ago=n=>{const d=new Date();d.setDate(d.getDate()-n);return ymd(d)};
+const daysSince=s=>Math.round((parseYmd(today())-parseYmd(s))/864e5);
+const km=n=>Math.round(n).toLocaleString('en-GB')+' km';
+const fmtDate=s=>parseYmd(s).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
+
+/* ---------- bikes, categories, parts ---------- */
+const P=(id,name,note,at)=>({id,name,note:note||'',at:at===undefined?undefined:at});
+const BIKES={
+ canyon:{name:'Canyon Endurace',sub:'CF SLX 8 Di2 · 2027',file:'models/canyon.json',
+  cats:[
+   {id:'frame',name:'Frame & fork',color:0x9aa3ad,pin:{of:'frame',f:[.47,.9,.5]},parts:[P('frame','Frame','Endurace CF SLX, size M'),P('fork','Fork & headset','FK0165 CF disc')]},
+   {id:'train',name:'Drivetrain',color:0xb483ff,pin:{of:'chain'},parts:[P('chain','Chain','Shimano CN-M8100, 116 links'),P('cassette','Cassette','11–34, 12-speed'),P('crank','Crankset','Ultegra 50/34, 165 mm'),P('rd','Rear derailleur','Ultegra Di2'),P('fd','Front derailleur','Ultegra Di2')]},
+   {id:'br',name:'Brakes',color:0xff6fa8,pin:{of:'brakes',re:/brake_front_ultegra_flatmount$/i},parts:[P('brakes','Brakes & rotors','Ultegra flat mount, 160 mm rotors')]},
+   {id:'wh',name:'Wheels & tyres',color:0x5ad1d9,pin:{of:'tyres',re:/front_tyre/i,ring:.9},parts:[P('wheels','Wheels & hubs','DT Swiss ERC 1600 Dicut, Center Lock'),P('tyres','Tyres','Schwalbe Pro One Evo, 32 mm')]},
+   {id:'ck',name:'Cockpit & contact',color:0xd9b07a,pin:{of:'cockpit',re:/tbar_stem/i},parts:[P('shift','Shifters & Di2','ST-R8170'),P('cockpit','Bar, stem & headset','One-piece bar and stem'),P('saddle','Saddle & seatpost','Fizik Aliante R5, VCLS aero post')]}],
+  match:[['chain',/^chain/i],['cassette',/cassette/i],['crank',/crankset/i],['rd',/^rd_/i],['fd',/^fd_/i],['brakes',/brake|rotor/i],['tyres',/tyre/i],['wheels',/hub|rim|spoke|thruaxle/i],['shift',/lever_st/i],['cockpit',/tbar|drops|barend|headset/i],['saddle',/saddle|seat/i],['fork',/fork/i],['frame',/frame|hatch|bottle/i]],
+  details:[['Model','Endurace CF SLX 8 Di2'],['Year','2027'],['Frame size','M'],['Groupset','Shimano Ultegra Di2 R8170, 12-speed'],['Gearing','50/34 · 11–34'],['Crank length','165 mm'],['Brakes','Hydraulic disc, 160 mm rotors'],['Wheels','DT Swiss ERC 1600 Dicut'],['Tyres','Schwalbe Pro One Evo TLE, 32 mm'],['Saddle','Fizik Aliante R5'],['Serial no.',''],['Bought','']],
+  odo:4820,
+  tasks:[['chain','Clean and lube chain',300,14,240,9],['chain','Check chain wear',1000,0,880,0],['chain','Replace chain',4000,0,3900,0],
+   ['cassette','Replace cassette',12000,0,4820,0],['crank','Check crank bolts and ring wear',3000,180,1200,70],
+   ['rd','Clean jockey wheels',1000,0,640,0],['rd','Di2 adjust and firmware check',0,180,0,190],['fd','Check FD alignment',0,365,0,120],
+   ['brakes','Inspect pads',1000,60,700,40],['brakes','Bleed brakes',0,365,0,300],['brakes','Check rotor thickness',3000,0,1100,0],
+   ['tyres','Check pressure and cuts',0,7,0,3],['tyres','Top up sealant',0,90,0,95],['tyres','Replace tyres',5000,0,2900,0],
+   ['wheels','True wheels and check spoke tension',3000,0,2100,0],['wheels','Hub service',10000,365,4820,330],
+   ['shift','Charge Di2 battery',1000,60,400,25],['cockpit','Replace bar tape',3000,365,2600,200],['cockpit','Check stem and headset bolts',0,180,0,60],
+   ['saddle','Check seatpost torque and height',0,180,0,30],['fork','Headset bearing service',0,365,0,200],['frame','Wash and inspect frame',0,21,0,12]]},
+ cowboy:{name:'Cowboy Cruiser',sub:'E-bike · belt drive',file:'models/cowboy.json',
+  cats:[
+   {id:'frame',name:'Frame & structure',color:0x9aa3ad,pin:{of:'frame',f:[.55,.85,.5]},parts:[
+     P('frame','Frame','6061 aluminium. Cables, battery dock and controller run inside it.'),P('fork','Fork','Rigid 6061 aluminium, thru-axle front dropout.'),
+     P('headset','Headset','Upper and lower bearings, top cap, spacers, stem interface.'),P('bbshell','Bottom bracket shell','Houses the torque sensor area.','bbbearing'),
+     P('dropouts','Rear dropouts','Carry the motor axle and set belt tension: a belt has no derailleur to take up slack.'),
+     P('stclamp','Seat tube clamp','Screws and inserts. Oversized inserts are a known repair part.','seatclamp'),
+     P('dock','Battery dock and rails','The cradle the battery slides into, with its central guide and keyed landing.','battery'),P('mounts','Integrated mounts','For lights, comm module and accessories.','frame')]},
+   {id:'power',name:'Power system',color:0x3ccf91,pin:{of:'battery',f:[.5,.62,.5]},parts:[
+     P('battery','Battery pack','Removable, about 36V 10Ah 360Wh, roughly 2.4 kg. Cells, BMS, thermistors, busbars, contacts, charge port.'),
+     P('connectors','Battery connectors','Frame-side contacts. A known wear point: check for burn marks.','battery'),P('lock','Battery lock','The latch that holds the pack in the dock.','battery'),
+     P('charger','Charger','External, 36V output, around 100W.',null),P('powerpack','Powerpack','Internal electronics assembly, removed as one unit in repairs.','frame')]},
+   {id:'drive',name:'Drive & control',color:0xf2c14e,pin:{of:'motor'},parts:[
+     P('motor','Rear hub motor','250W. Stator, rotor and magnets, Hall sensors, bearings, axle, cover.'),P('controller','Motor controller','ASi sine-wave controller, a separate replaceable unit.','frame'),
+     P('torque','Torque sensor','Mivice unit on Classic and Cruiser.','bbbearing'),P('cadence','Cadence sensor','In the bottom bracket, beside the torque sensor.','bbbearing'),
+     P('speed','Speed sensor','In the rear wheel, feeds the speed shown in the app.','motor'),P('firmware','Firmware','AdaptivePower logic that sets the level of assist.',null)]},
+   {id:'elec',name:'Electronics',color:0x4aa8ff,pin:{of:'mount',f:[.5,1,.5]},parts:[
+     P('comm','Comm module','GPS, cellular modem and SIM, Bluetooth, IMU, antennas.','frame'),P('mainpcb','Main PCB','Logic board, talks to the controller over Modbus.','frame'),
+     P('mount','Cockpit and phone mount','Built into the stem, with Qi wireless charging.'),P('harness','Wiring harness','Motor, torque sensor, light, brake light and data cables, waterproof connectors.','frame'),
+     P('brakelight','Brake light sensor','Makes the rear light flash when you brake.','levers'),P('lights','Lights','Front and rear LEDs, powered by the main battery.')]},
+   {id:'train',name:'Drivetrain',color:0xb483ff,pin:{of:'chainring'},parts:[
+     P('belt','Gates carbon belt','Single speed, no chain.'),P('chainring','Front sprocket','60 to 63 teeth depending on model.'),P('cog','Rear sprocket','21 to 22 teeth.'),
+     P('crank','Crank arms','Left and right, with crank bolts.'),P('bbbearing','BB bearings and axle','Spindle is part of the torque sensor assembly.'),P('pedals','Pedals','Left and right, with pedal bearings.')]},
+   {id:'wh',name:'Wheels & tyres',color:0x5ad1d9,pin:{of:'tyres',re:/front.{0,6}47/i,ring:.9},parts:[
+     P('rims','Rims','27.5" (584 mm bead seat).'),P('wheels','Spokes and nipples',''),P('fronthub','Front hub','With bearings and thru axle.'),
+     P('tyres','Tyres','Cowboy puncture-resistant, 47 mm.'),P('tubes','Inner tubes','Schwalbe SV21, 27.5", 40 mm Presta.','tyres'),P('valves','Valves and caps',''),P('axles','Thru axles','Front and rear.','fronthub')]},
+   {id:'br',name:'Brakes',color:0xff6fa8,pin:{of:'calipers',re:/front.caliper.{0,6}one.piece/i},parts:[
+     P('levers','Brake levers','Tektro hydraulic, pill-shaped lever body, with reach adjust.'),P('mastercyl','Master cylinders','Inside the levers.'),P('hoses','Hydraulic hoses','With olives and inserts.'),
+     P('calipers','Callipers','Pistons and seals.'),P('pads','Brake pads','With spring clips and retaining pins.','calipers'),P('fluid','Brake fluid','Mineral oil.','mastercyl'),P('rotors','Rotors','Disc rotors and mounting bolts.')]},
+   {id:'ck',name:'Cockpit & contact',color:0xd9b07a,pin:{of:'saddle',re:/hollow.moulded.shell/i},parts:[
+     P('cockpit','Handlebar and stem','About 540 mm, 7° sweep, integrated with the stem.'),P('grips','Grips',''),P('saddle','Saddle','Selle Royal.'),P('seatpost','Seatpost','27.2 mm.'),P('seatclamp','Seatpost clamp','')]},
+   {id:'acc',name:'Accessories',color:0xa0d468,pin:{of:'guards',re:/^rear.*mudguard/i,f:[.3,.8,.5]},parts:[
+     P('stand','Kickstand','Accessory, not on this bike.',null),P('guards','Mudguards',''),P('reflectors','Reflectors','Front, rear, pedals and wheels.'),
+     P('rack','Rear carrier','Integrated rear carrier with side rails and deck.'),P('bell','Bell','',null),P('lockacc','Frame or chain lock','',null)]}],
+  match:[['reflectors',/reflector/i],['valves',/valve/i],['cog',/pulley/i],['pads',/caliper.{0,8}(inboard|outboard).pad/i],
+   ['motor',/hub.motor|driver.web|rear.motor|motor.end.plate|motor.shell|rear.{0,6}hub/i],['rotors',/(front|rear).{0,4}rotor|disc.track|rotor.spider/i],['belt',/gates/i],['chainring',/chainring/i],
+   ['bbbearing',/crank.spindle/i],['crank',/crank/i],['pedals',/pedal/i],['mastercyl',/reservoir/i],['hoses',/brake.hose|hydraulic.union|hydraulic.hose|hydraulic.ferrule|cable.entry/i],['levers',/brake.lever|lever.pivot|clamp.band|perch/i],
+   ['calipers',/caliper/i],['lights',/headlamp|tail.light/i],['lock',/battery.{0,6}lock/i],['dock',/battery.{0,6}cradle/i],['mount',/phone|charging|dock|level.led|charge.indicator|quad.lock|stem.service/i],
+   ['battery',/^battery|removable.battery/i],['grips',/grip/i],['cockpit',/raised.cockpit|cockpit.insert|cockpit.perimeter/i],
+   ['seatclamp',/saddle.clamp|seatpost.head/i],['seatpost',/seatpost/i],['saddle',/saddle/i],['headset',/headset/i],['fork',/fork/i],['guards',/mudguard/i],['stand',/kickstand/i],['rack',/rear.carrier/i],
+   ['dropouts',/rear.axle|rear.hex/i],['fronthub',/front.{0,6}hub|front.axle|front.hex/i],['tyres',/tyre|sidewall/i],['wheels',/spoke|nipple/i],['rims',/rim/i],['frame',/frame|wordmark/i]],
+  details:[['Model','Cowboy Cruiser'],['Type','E-bike'],['Frame','6061 aluminium'],['Frame size',''],['Battery','Removable, 36V 10Ah 360Wh'],['Motor','250W rear hub'],['Torque sensor','Mivice'],['Controller','ASi sine-wave'],['Drive','Gates carbon belt, single speed'],['Brakes','Tektro hydraulic disc'],['Tyres','Cowboy 47 mm, 27.5"'],['Tubes','Schwalbe SV21, 40 mm Presta'],['Saddle','Selle Royal'],['Seatpost','27.2 mm'],['Charger','36V, around 100W'],['Serial no.',''],['Bought','']],
+  odo:1960,
+  tasks:[['belt','Check belt tension',1500,180,1100,150],['belt','Replace belt',15000,0,1960,0],['cog','Check rear sprocket wear',5000,0,1960,0],['chainring','Check front sprocket wear',5000,0,1960,0],
+   ['pedals','Check pedal bearings',3000,0,1960,0],['crank','Check crank bolts',0,180,0,140],['bbbearing','Check BB bearings',0,365,0,200],
+   ['motor','Motor and hub inspection',5000,365,1960,340],['dropouts','Check axle nuts and belt alignment',0,180,0,120],
+   ['battery','Battery health check',0,180,0,100],['connectors','Clean contacts, check for burn marks',0,90,0,96],['lock','Check battery lock',0,180,0,60],
+   ['firmware','Update firmware in the app',0,90,0,45],['comm','Check GPS and connectivity',0,180,0,30],
+   ['pads','Inspect pads',1000,90,820,50],['fluid','Bleed brakes',0,365,0,240],['rotors','Check rotor wear',3000,0,1500,0],
+   ['tyres','Check pressure',0,14,0,16],['tyres','Replace tyres',4000,0,1960,0],['wheels','Check spoke tension',2000,0,1200,0],
+   ['lights','Check lights',0,30,0,10],['brakelight','Check brake light',0,90,0,40],['cockpit','Check bar and stem bolts',0,180,0,40],
+   ['seatclamp','Check clamp torque',0,180,0,70],['seatpost','Seatpost check',0,365,0,80],['headset','Headset check',0,365,0,150],
+   ['guards','Check mudguard bolts',0,180,0,170],['stand','Kickstand bolt check',0,365,0,60],['frame','Wash and inspect frame',0,30,0,20]]}
+};
+/* ---------- exact part names + where to buy ---------- */
+const CB='https://cowboy.com/products/',CBQ='https://cowboy.com/collections/accessories?compatibilities=cruiser&search=';
+const CBLIST=['Cruiser spare parts list','https://help.cowboy.com/en/articles/10506955'],CBAPP='Not sold online: order through the Cowboy app (Support, Chat, I want to purchase spare parts).';
+const CNSP=['Canyon spare parts finder','https://canyon.com/en-nl/gear/bike-parts/spare-and-wear-parts/spare-wear-parts'];
+const SPARES={
+ canyon:{
+  frame:{pn:'Canyon Endurace CF SLX · 12×142 mm axle',tip:'Hanger, headset and small parts: search by serial number in Canyon’s Bike Garage.',links:[CNSP]},
+  fork:{pn:'Canyon FK0165 CF Disc · 12×100 mm · 1¼" steerer',links:[CNSP]},
+  chain:{pn:'Shimano CN-M8100 · 12-speed · 116 links · ICNM8100116Q',links:[['bike24','https://www.bike24.com/p2324213.html'],['Shimano','https://bike.shimano.com/en-EU/product/component/deore-xt-m8100/CN-M8100.html']]},
+  cassette:{pn:'Shimano Ultegra CS-R8101-12 · 11–34 · ICSR810112134',links:[['bike-components','https://www.bike-components.de/en/Shimano/Ultegra-CS-R8101-12-12-Speed-Cassette-p91000']]},
+  crank:{pn:'Shimano Ultegra FC-R8100 50/34 with 4iiii P3+ power meter · BB: Shimano Pressfit BB72',links:[]},
+  rd:{pn:'Shimano Ultegra Di2 RD-R8150 (short cage) · pulleys Y3J198010',links:[['Pulleys · bike-components','https://www.bike-components.de/en/Shimano/Derailleur-Pulleys-for-Ultegra-Di2-12-speed-1-Pair-p88185']]},
+  fd:{pn:'Shimano Ultegra Di2 FD-R8150',links:[]},
+  brakes:{pn:'Shimano Ultegra flat mount · pads L05A-RF · rotors RT-CL800 160 mm Center Lock',links:[['Pads · bike-components','https://www.bike-components.de/en/Shimano/L05A-RF-Brake-Pads-for-Flat-Mount-p88428'],['Rotor · bike-components','https://www.bike-components.de/en/Shimano/RT-CL800-Center-Lock-Brake-Rotor-for-Ultegra-w-Internal-Teeth-p88962']]},
+  tyres:{pn:'Schwalbe Pro One Evo TLE · 32-622 · 11654225',tip:'Tubeless Easy: Schwalbe says run it with sealant.',links:[['bike24','https://www.bike24.com/p2402268.html']]},
+  wheels:{pn:'DT Swiss ERC 1600 Dicut · Center Lock · Canyon thru axles 12×100 / 12×142',links:[CNSP]},
+  shift:{pn:'Shimano Ultegra Di2 ST-R8170 · battery BT-DN300 (charged through the rear derailleur)',links:[['Battery · bike-components','https://www.bike-components.de/en/Shimano/Di2-BT-DN300-Battery-for-Internal-Mount-p84425']]},
+  cockpit:{pn:'Canyon CP0048 PACE T-Bar · Compact Drops · Canyon Ergospeed Gel tape',links:[CNSP]},
+  saddle:{pn:'Fizik Aliante R5 · Canyon SP0093 VCLS Aero seatpost',links:[['Saddle · canyon.com','https://www.canyon.com/en-gb/fizik-aliante-r5-saddle/9101372.html'],CNSP]}},
+ cowboy:{
+  frame:{pn:'Cowboy Cruiser frame, 6061 aluminium',tip:'Frame-side parts (seat tube back cover, power module screws) are on the spare parts list.',links:[['Frame opening screw','https://cowboy.com/products/frame-opening-screw-c4'],CBLIST]},
+  fork:{pn:'Fork (Cruiser, version depends on bike colour)',tip:CBAPP,links:[CBLIST]},
+  headset:{pn:'Compression Ring · Top Bearing · Bottom Bearing · Crown Race · Cockpit Preload Screw',links:[['Preload screw','https://cowboy.com/products/screw-cockpit-preload-cruiser'],CBLIST]},
+  bbshell:{pn:'Bottom Bracket Set with Torque Sensor',tip:CBAPP,links:[CBLIST]},
+  dropouts:{pn:'Poka Yoke Motor Axle · Rear Wheel Nut',links:[['Motor axle','https://cowboy.com/products/poka-yoke-motor-axle-c4'],['Wheel nut','https://cowboy.com/products/rear-wheel-nut-c4']]},
+  stclamp:{pn:'Seat Clamp · Seat Clamp Screw',links:[['Seat clamp','https://cowboy.com/products/seat-clamp-c2-c3-c4'],['Screw','https://cowboy.com/products/screw-seat-clamp-1']]},
+  dock:{pn:'Power Pack area: Battery Connector, Power Module screws',tip:CBAPP,links:[CBLIST]},
+  mounts:{pn:'Frame mounts (lights, comm module, accessories)',links:[CBLIST]},
+  battery:{pn:'Cowboy Battery · 36V 10Ah 360Wh (comes with its key)',links:[['cowboy.com',CB+'battery']]},
+  connectors:{pn:'Battery Connector · Battery Connector Screw',tip:CBAPP,links:[CBLIST]},
+  lock:{pn:'Battery Key',tip:'Not in the accessories shop: ask Cowboy through the app.',links:[CBLIST]},
+  charger:{pn:'Cowboy charger, 36V',links:[['Accessories','https://cowboy.com/collections/accessories']]},
+  powerpack:{pn:'Power Module · Seat Tube Back Cover · Controller + Ferrite · Com Module',tip:CBAPP,links:[CBLIST]},
+  motor:{pn:'Rear hub motor (supplied as Full Rear Wheel)',links:[['Full rear wheel',CB+'full-rear-wheel-c4'],['Motor axle',CB+'poka-yoke-motor-axle-c4']]},
+  controller:{pn:'Controller + Ferrite',tip:CBAPP,links:[CBLIST]},
+  torque:{pn:'Bottom Bracket Set with Torque Sensor (Mivice)',tip:CBAPP,links:[CBLIST]},
+  cadence:{pn:'Part of the Bottom Bracket Set',tip:CBAPP,links:[CBLIST]},
+  speed:{pn:'Rear wheel speed sensor',tip:CBAPP,links:[CBLIST]},
+  firmware:{pn:'AdaptivePower firmware',tip:'Updates come through the Cowboy app.',links:[]},
+  comm:{pn:'Com Module',tip:CBAPP,links:[CBLIST]},
+  mainpcb:{pn:'Main PCB (inside the Power Module)',tip:CBAPP,links:[CBLIST]},
+  mount:{pn:'Quad Lock Top Cap + Spring · Front Module · Phone Mount Screw · Cockpit Bottom Cover',links:[['Bottom cover',CB+'cockpit-bottom-cover'],CBLIST]},
+  harness:{pn:'Engine main cable, torque sensor, light and data cables',tip:CBAPP,links:[CBLIST]},
+  brakelight:{pn:'Brake light sensor (in the Tektro levers)',links:[['Right lever · Cowboy','https://cowboy.com/products/right-brake-lever-c4-tektro'],['Left lever · Cowboy',CBQ+'left+brake+lever+tektro']]},
+  lights:{pn:'Front Light (C4 family) · rear LED in the battery',links:[['Front light',CB+'front-light-c4']]},
+  belt:{pn:'Gates Carbon Drive CDN belt (Cowboy length)',tip:'Tension it with the Gates Carbon Drive app.',links:[['Belt · cowboy.com',CB+'belt-c3-c4']]},
+  chainring:{pn:'Front Sprocket · Spider · Spider Lock-Ring · Front Sprocket Bolt / Nut · Guard',links:[['Front sprocket',CB+'front-sprocket-c4'],['Spider',CB+'spider-c4'],['Lock-ring',CB+'spider-lock-ring'],['Guard',CB+'belt-guard-with-screws-st']]},
+  cog:{pn:'Rear Sprocket · Rear Sprocket Lock Ring · Inner Spacer',links:[['Rear sprocket',CB+'sprocket-rear'],['Lock ring',CB+'rear-sprocket-lock-ring-c4-cross']]},
+  crank:{pn:'Right Crank Arm · Left Crank Arm · Spindle Bolt',links:[['Right arm',CB+'crank-arm-right-c4'],['Left arm',CB+'crank-arm-left-c4'],['Spindle bolt',CB+'spindle-bolt-c4']]},
+  bbbearing:{pn:'Bottom Bracket Set with Torque Sensor (with screws)',tip:CBAPP,links:[CBLIST]},
+  pedals:{pn:'Pedal set',links:[['cowboy.com',CB+'pedal-set-c4']]},
+  rims:{pn:'Rim (sold as full wheels)',links:[['Full front wheel',CB+'full-front-wheel-c4'],['Full rear wheel',CB+'full-rear-wheel-c4']]},
+  wheels:{pn:'Front Left / Front Right / Rear Left / Rear Right Spoke · Nipple',links:[['Front L',CB+'front-left-spoke-2'],['Front R',CB+'front-right-spoke-c4'],['Rear L',CB+'rear-left-spoke-c4'],['Rear R',CB+'rear-right-spoke-c4']]},
+  fronthub:{pn:'Front hub (sold as Full Front Wheel, excludes thru axle)',links:[['Full front wheel',CB+'full-front-wheel-c4']]},
+  tyres:{pn:'Cowboy puncture-resistant tyre · 47-584',links:[['Tyre · cowboy.com',CB+'tire-c4']]},
+  tubes:{pn:'Inner tube · 27.5" (584 × 47) · Presta',links:[['cowboy.com',CB+'inner-tube']]},
+  valves:{pn:'Presta valve (part of the inner tube)',links:[['Inner tube',CB+'inner-tube']]},
+  axles:{pn:'Through Axle (front) · Poka Yoke Motor Axle (rear)',links:[['Through axle',CB+'through-axle-c4'],['Motor axle',CB+'poka-yoke-motor-axle-c4']]},
+  levers:{pn:'Right Brake Lever - Tektro · Left Brake Lever - Tektro (pill-shaped Tektro type, not Sunrace). Check Brake type in the Cowboy app under Settings > Your Bike > Advanced.',links:[['Right · Cowboy','https://cowboy.com/products/right-brake-lever-c4-tektro'],['Left · Cowboy',CBQ+'left+brake+lever+tektro']]},
+  mastercyl:{pn:'Inside the Tektro brake levers (replaced as a lever)',links:[['Right · Cowboy','https://cowboy.com/products/right-brake-lever-c4-tektro'],['Left · Cowboy',CBQ+'left+brake+lever+tektro']]},
+  hoses:{pn:'Brake Fittings set: Olive · Fitting Nut · Nut Plastic Cover',links:[['Brake fittings',CBQ+'brake+fittings']]},
+  calipers:{pn:'Front Caliper · Rear Caliper (Tektro or Sunrace) · caliper screws',links:[['Front',CBQ+'front+caliper'],['Rear',CBQ+'rear+caliper']]},
+  pads:{pn:'Cowboy Brake Pads: Shimano B05S (Tektro, pill-shaped reservoir) or Tektro F10XS (Sunrace, angular reservoir)',tip:'Check yours in the app: Settings, Your Bike, Advanced, Brake type. Cowboy suggests replacing about every 1,000 km.',links:[['Brake pads',CB+'brake-pads']]},
+  fluid:{pn:'Mineral oil',tip:'Bleed through a bike shop or a Cowboy Certified shop.',links:[CBLIST]},
+  rotors:{pn:'Brake Disc 160 mm · Brake Disc Screw',tip:'Disc designs have changed over time: order the latest version.',links:[['Disc',CB+'brake-disc-160mm'],['Screw',CB+'screw-brake-disc-c4']]},
+  cockpit:{pn:'Cockpit Structure · Cockpit Clamp · clamp screws (varies by brake system)',tip:CBAPP,links:[['Bottom cover',CB+'cockpit-bottom-cover'],CBLIST]},
+  grips:{pn:'Comfort Grips (Sport Grips also fit)',links:[['Comfort',CB+'grips-c4-st'],['Sport',CB+'grips-c4']]},
+  saddle:{pn:'Comfort Saddle (Sport Saddle also fits)',links:[['Comfort',CB+'saddle-comfort'],['Sport',CB+'saddle-sport']]},
+  seatpost:{pn:'Seat Post · 27.2 mm',links:[['cowboy.com',CB+'seat-post-1']]},
+  seatclamp:{pn:'Seat Clamp · Seat Clamp Screw',links:[['Clamp',CB+'seat-clamp-c2-c3-c4'],['Screw',CB+'screw-seat-clamp-1']]},
+  stand:{pn:'Kickstand · Kickstand Screw',links:[['Kickstand',CB+'kickstand'],['Screw',CB+'screw-kick-stand']]},
+  guards:{pn:'Front Mudguard · Rear Mudguard · mudguard screws',links:[['Front',CB+'front-mudguard-c4'],['Rear',CB+'rear-mudguard-c4'],['Screws',CB+'screw-mudguard']]},
+  reflectors:{pn:'Rear Reflector · pedal reflectors (with pedal set)',links:[['Rear reflector',CB+'rear-reflector'],['Pedal set',CB+'pedal-set-c4']]},
+  rack:{pn:'Rear Rack (needs the rack version of the rear mudguard)',links:[['Rear rack',CB+'rear-rack']]},
+  bell:{pn:'Bell',links:[['Accessories','https://cowboy.com/collections/accessories']]},
+  lockacc:{pn:'Frame or chain lock',links:[['Accessories','https://cowboy.com/collections/accessories']]}}
+};
+const IDS=Object.keys(BIKES);
+for(const id of IDS){const B=BIKES[id];B.part={};B.catOf={};for(const c of B.cats)for(const p of c.parts){B.part[p.id]=p;B.catOf[p.id]=c.id}B.cat=Object.fromEntries(B.cats.map(c=>[c.id,c]))}
+const mkTask=(b,t,i)=>({id:'t'+i,part:t[0],name:t[1],everyKm:t[2],everyDays:t[3],lastKm:t[2]?b.odo-t[4]:b.odo,lastDate:ago(t[5]||0)});
+const seed=()=>{const s={v:4,bikes:{}};for(const id of IDS){const b=BIKES[id];
+ s.bikes[id]={odo:b.odo,details:b.details.map(r=>[...r]),tasks:b.tasks.map((t,i)=>mkTask(b,t,i)),log:[{date:ago(9),km:b.odo,text:'Garage set up'}]}}return s};
+const OLD_COWBOY={'Model':'Cowboy Cruiser','Type':'E-bike','Frame size':'','Drive':'Gates carbon belt, 60T / 20T','Motor':'Rear hub','Battery':'Removable','Brakes':'Hydraulic disc','Tyres':'47-584 (27.5 × 1.75")','Lights':'Integrated front and rear','Serial no.':'','Bought':''};
+function migrate(s){if(!s||!s.bikes)return seed();if((s.v||1)>=2)return s;
+ const cb=s.bikes.cowboy,B=BIKES.cowboy;
+ if(cb){for(const t of cb.tasks){const p=t.part;
+   if(p==='brakes')t.part=/bleed/i.test(t.name)?'fluid':'pads';else if(p==='battery'&&/contact/i.test(t.name))t.part='connectors';else if(p==='saddle')t.part='seatpost';else if(p==='fork')t.part='headset';
+   if(!B.part[t.part])t.part='frame'}
+  const have=new Set(cb.tasks.map(t=>t.part+'|'+t.name.toLowerCase()));
+  B.tasks.forEach((t,i)=>{if(!have.has(t[0]+'|'+t[1].toLowerCase())&&!(t[1]==='Clean contacts, check for burn marks'&&cb.tasks.some(x=>x.part==='connectors')))cb.tasks.push({...mkTask({odo:cb.odo},t,i),id:'m'+i})});
+  const old=Object.fromEntries(cb.details);const nd=B.details.map(([k,v])=>[k,(k in old&&old[k]!==(OLD_COWBOY[k]??''))?old[k]:v]);
+  for(const [k,v] of cb.details)if(!nd.some(r=>r[0]===k)&&v&&v!==OLD_COWBOY[k])nd.push([k,v]);cb.details=nd}
+ for(const id of IDS)if(!s.bikes[id])s.bikes[id]=seed().bikes[id];
+ s.v=2;return s}
+function migrate4(s){if((s.v||1)>=4)return s;for(const id in s.bikes){const b=s.bikes[id];for(const t of b.tasks)if(t.lastKm>b.odo)t.lastKm=b.odo}s.v=4;return s}
+function migrate3(s){if((s.v||1)>=3)return s;const c=s.bikes.canyon;if(c){for(const r of c.details){if(r[0]==='Wheels'&&r[1]==='DT Swiss 240 hubs')r[1]='DT Swiss ERC 1600 Dicut';if(r[0]==='Tyres'&&r[1]==='')r[1]='Schwalbe Pro One Evo TLE, 32 mm'}}s.v=3;return s}
+
+/* ---------- state + saving ---------- */
+const SNAP={"bikes":{"canyon":{"details":[["Model","Endurace CF SLX 8 Di2"],["Year","2027"],["Frame size","M"],["Groupset","Shimano Ultegra Di2 R8170, 12-speed"],["Gearing","50/34 · 11–34"],["Crank length","165 mm"],["Brakes","Hydraulic disc, 160 mm rotors"],["Wheels","DT Swiss ERC 1600 Dicut"],["Tyres","Schwalbe Pro One Evo TLE, 32 mm"],["Saddle","Fizik Aliante R5"],["Serial no.",""],["Bought",""]],"log":[],"odo":50,"tasks":[{"everyDays":14,"everyKm":300,"id":"t0","lastDate":"2026-12-03","lastKm":50,"name":"Clean and lube chain","part":"chain"},{"everyDays":0,"everyKm":1000,"id":"t1","lastDate":"2026-12-03","lastKm":50,"name":"Check chain wear","part":"chain"},{"everyDays":0,"everyKm":4000,"id":"t2","lastDate":"2026-12-03","lastKm":50,"name":"Replace chain","part":"chain"},{"everyDays":0,"everyKm":12000,"id":"t3","lastDate":"2026-12-03","lastKm":50,"name":"Replace cassette","part":"cassette"},{"everyDays":180,"everyKm":3000,"id":"t4","lastDate":"2026-12-03","lastKm":50,"name":"Check crank bolts and ring wear","part":"crank"},{"everyDays":0,"everyKm":1000,"id":"t5","lastDate":"2026-12-03","lastKm":50,"name":"Clean jockey wheels","part":"rd"},{"everyDays":180,"everyKm":0,"id":"t6","lastDate":"2026-12-03","lastKm":50,"name":"Di2 adjust and firmware check","part":"rd"},{"everyDays":365,"everyKm":0,"id":"t7","lastDate":"2026-12-03","lastKm":50,"name":"Check FD alignment","part":"fd"},{"everyDays":60,"everyKm":1000,"id":"t8","lastDate":"2026-12-03","lastKm":50,"name":"Inspect pads","part":"brakes"},{"everyDays":365,"everyKm":0,"id":"t9","lastDate":"2026-12-03","lastKm":50,"name":"Bleed brakes","part":"brakes"},{"everyDays":0,"everyKm":3000,"id":"t10","lastDate":"2026-12-03","lastKm":50,"name":"Check rotor thickness","part":"brakes"},{"everyDays":7,"everyKm":0,"id":"t11","lastDate":"2026-12-03","lastKm":50,"name":"Check pressure and cuts","part":"tyres"},{"everyDays":90,"everyKm":0,"id":"t12","lastDate":"2026-12-03","lastKm":50,"name":"Top up sealant","part":"tyres"},{"everyDays":0,"everyKm":5000,"id":"t13","lastDate":"2026-12-03","lastKm":50,"name":"Replace tyres","part":"tyres"},{"everyDays":0,"everyKm":3000,"id":"t14","lastDate":"2026-12-03","lastKm":50,"name":"True wheels and check spoke tension","part":"wheels"},{"everyDays":365,"everyKm":10000,"id":"t15","lastDate":"2026-12-03","lastKm":50,"name":"Hub service","part":"wheels"},{"everyDays":60,"everyKm":1000,"id":"t16","lastDate":"2026-12-03","lastKm":50,"name":"Charge Di2 battery","part":"shift"},{"everyDays":365,"everyKm":3000,"id":"t17","lastDate":"2026-12-03","lastKm":50,"name":"Replace bar tape","part":"cockpit"},{"everyDays":180,"everyKm":0,"id":"t18","lastDate":"2026-12-03","lastKm":50,"name":"Check stem and headset bolts","part":"cockpit"},{"everyDays":180,"everyKm":0,"id":"t19","lastDate":"2026-12-03","lastKm":50,"name":"Check seatpost torque and height","part":"saddle"},{"everyDays":365,"everyKm":0,"id":"t20","lastDate":"2026-12-03","lastKm":50,"name":"Headset bearing service","part":"fork"},{"everyDays":21,"everyKm":0,"id":"t21","lastDate":"2026-12-03","lastKm":50,"name":"Wash and inspect frame","part":"frame"}]},"cowboy":{"details":[["Model","Cowboy Cruiser"],["Type","E-bike"],["Frame","6061 aluminium"],["Frame size",""],["Battery","Removable, 36V 10Ah 360Wh"],["Motor","250W rear hub"],["Torque sensor","Mivice"],["Controller","ASi sine-wave"],["Drive","Gates carbon belt, single speed"],["Brakes","Tektro hydraulic disc"],["Tyres","Cowboy 47 mm, 27.5\""],["Tubes","Schwalbe SV21, 40 mm Presta"],["Saddle","Selle Royal"],["Seatpost","27.2 mm"],["Charger","36V, around 100W"],["Serial no.",""],["Bought",""]],"log":[],"odo":5654,"tasks":[{"everyDays":180,"everyKm":1500,"id":"t0","lastDate":"2026-12-03","lastKm":5654,"name":"Check belt tension","part":"belt"},{"everyDays":0,"everyKm":15000,"id":"t1","lastDate":"2026-12-03","lastKm":5654,"name":"Replace belt","part":"belt"},{"everyDays":0,"everyKm":3000,"id":"t2","lastDate":"2026-12-03","lastKm":5654,"name":"Check pedal bearings","part":"pedals"},{"everyDays":180,"everyKm":0,"id":"t3","lastDate":"2026-12-03","lastKm":5654,"name":"Check crank bolts","part":"crank"},{"everyDays":365,"everyKm":5000,"id":"t4","lastDate":"2026-12-03","lastKm":5654,"name":"Motor and hub inspection","part":"motor"},{"everyDays":180,"everyKm":0,"id":"t5","lastDate":"2026-12-03","lastKm":1960,"name":"Battery health check","part":"battery"},{"everyDays":90,"everyKm":0,"id":"t6","lastDate":"2026-12-03","lastKm":1960,"name":"Clean charging contacts","part":"connectors"},{"everyDays":90,"everyKm":1000,"id":"t7","lastDate":"2026-12-03","lastKm":5654,"name":"Inspect pads","part":"pads"},{"everyDays":365,"everyKm":0,"id":"t8","lastDate":"2026-12-03","lastKm":5654,"name":"Bleed brakes","part":"fluid"},{"everyDays":14,"everyKm":0,"id":"t9","lastDate":"2026-12-03","lastKm":1960,"name":"Check pressure","part":"tyres"},{"everyDays":0,"everyKm":4000,"id":"t10","lastDate":"2026-12-03","lastKm":5654,"name":"Replace tyres","part":"tyres"},{"everyDays":0,"everyKm":2000,"id":"t11","lastDate":"2026-12-03","lastKm":5654,"name":"Check spoke tension","part":"wheels"},{"everyDays":30,"everyKm":0,"id":"t12","lastDate":"2026-12-03","lastKm":5654,"name":"Check lights","part":"lights"},{"everyDays":180,"everyKm":0,"id":"t13","lastDate":"2026-12-03","lastKm":5654,"name":"Check bolts and grips","part":"cockpit"},{"everyDays":180,"everyKm":0,"id":"t14","lastDate":"2026-12-03","lastKm":1960,"name":"Check mudguard bolts","part":"guards"},{"everyDays":365,"everyKm":0,"id":"t15","lastDate":"2026-12-03","lastKm":5654,"name":"Kickstand bolt check","part":"stand"},{"everyDays":365,"everyKm":0,"id":"t16","lastDate":"2026-12-03","lastKm":5654,"name":"Seatpost check","part":"seatpost"},{"everyDays":365,"everyKm":0,"id":"t17","lastDate":"2026-12-03","lastKm":5654,"name":"Headset check","part":"headset"},{"everyDays":30,"everyKm":0,"id":"t18","lastDate":"2026-12-03","lastKm":5654,"name":"Wash and inspect frame","part":"frame"},{"everyDays":0,"everyKm":5000,"id":"m2","lastDate":"2026-12-03","lastKm":5654,"name":"Check rear sprocket wear","part":"cog"},{"everyDays":0,"everyKm":5000,"id":"m3","lastDate":"2026-12-03","lastKm":5654,"name":"Check front sprocket wear","part":"chainring"},{"everyDays":365,"everyKm":0,"id":"m6","lastDate":"2026-12-03","lastKm":5654,"name":"Check BB bearings","part":"bbbearing"},{"everyDays":180,"everyKm":0,"id":"m8","lastDate":"2026-12-03","lastKm":5654,"name":"Check axle nuts and belt alignment","part":"dropouts"},{"everyDays":180,"everyKm":0,"id":"m11","lastDate":"2026-12-03","lastKm":5654,"name":"Check battery lock","part":"lock"},{"everyDays":90,"everyKm":0,"id":"m12","lastDate":"2026-12-03","lastKm":5654,"name":"Update firmware in the app","part":"firmware"},{"everyDays":180,"everyKm":0,"id":"m13","lastDate":"2026-12-03","lastKm":5654,"name":"Check GPS and connectivity","part":"comm"},{"everyDays":0,"everyKm":3000,"id":"m16","lastDate":"2026-12-03","lastKm":5654,"name":"Check rotor wear","part":"rotors"},{"everyDays":90,"everyKm":0,"id":"m21","lastDate":"2026-12-03","lastKm":5654,"name":"Check brake light","part":"brakelight"},{"everyDays":180,"everyKm":0,"id":"m22","lastDate":"2026-12-03","lastKm":5654,"name":"Check bar and stem bolts","part":"cockpit"},{"everyDays":180,"everyKm":0,"id":"m23","lastDate":"2026-12-03","lastKm":5654,"name":"Check clamp torque","part":"seatclamp"}]}},"v":4};
+const PRIVATE=new Set(['Serial no.','Bought']);
+let S;try{S=JSON.parse(localStorage.getItem('garage-v1'))}catch(e){}
+if(!S||!S.bikes)S=JSON.parse(JSON.stringify(SNAP));S=migrate4(migrate3(migrate(S)));
+let saveT=null,syncMsg='',canWrite=false,pushing=false,dirty=false,lastAt=null,showAcct=false,acctMsg='',acctBad=false,acctBusy=false;
+const API='api/state';
+let KEYV=null;try{KEYV=localStorage.getItem('garage-key')}catch(e){}
+const hdr=()=>KEYV?{'x-garage-key':KEYV}:{};
+let noteBad=false;function setNote(t,bad){const a=$('#acct');if(a){a.classList.toggle('on',canWrite&&!bad);a.classList.toggle('err',!!bad&&canWrite)}if(t===syncMsg&&!!bad===noteBad)return;syncMsg=t;noteBad=!!bad;const f=document.activeElement;if(showAcct&&!(f&&f.closest&&f.closest('form')))render()}
+function setEditor(v){canWrite=!!v;document.documentElement.classList.toggle('ro',!canWrite)}
+const save=()=>{if(!canWrite)return;dirty=true;try{localStorage.setItem('garage-v1',JSON.stringify(S))}catch(e){}clearTimeout(saveT);saveT=setTimeout(push,500)};
+async function push(){if(!canWrite||!KEYV)return;if(pushing){clearTimeout(saveT);saveT=setTimeout(push,400);return}pushing=true;
+ try{const r=await fetch(API,{method:'PUT',headers:{'content-type':'application/json',...hdr()},body:JSON.stringify({state:S})});
+  if(r.status===401){lock('That passcode no longer works. Unlock again.');return}
+  if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();lastAt=j.updatedAt;dirty=false;setNote('Synced')}
+ catch(e){setNote('Not synced yet, will retry',true)}finally{pushing=false}}
+async function pull(){try{const r=await fetch(API,{headers:hdr(),cache:'no-store'});
+  if(r.status===401){lock('That passcode no longer works. Unlock again.');return}
+  if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();setEditor(j.editor);
+  if(dirty&&canWrite){push();return}
+  const typing=document.activeElement&&document.activeElement.closest&&document.activeElement.closest('form');
+  if(!typing&&j.updatedAt!==lastAt&&j.state&&j.state.bikes){lastAt=j.updatedAt;S=migrate4(migrate3(migrate(j.state)));if(canWrite){try{localStorage.setItem('garage-v1',JSON.stringify(S))}catch(e){}}render()}
+  setNote(canWrite?'Synced':'')}
+ catch(e){setNote('Offline, showing the last copy on this device',true)}}
+function lock(msg){KEYV=null;try{localStorage.removeItem('garage-key');localStorage.removeItem('garage-v1')}catch(e){}setEditor(false);dirty=false;lastAt=null;acctMsg=msg||'';acctBad=!!msg;S=migrate4(migrate3(migrate(JSON.parse(JSON.stringify(SNAP)))));render();pull()}
+document.documentElement.classList.add('ro');
+if(!KEYV){try{localStorage.removeItem('garage-v1')}catch(e){}S=migrate4(migrate3(migrate(JSON.parse(JSON.stringify(SNAP)))))}
+setTimeout(pull,0);
+setInterval(()=>{if(!document.hidden)pull()},8000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)pull()});
+addEventListener('online',()=>pull());
+function acctCard(){const head=`<div class="hd"><div><h2>Editing</h2><p class="sub">${canWrite?'Unlocked on this device · sync on':'Locked · read only'}</p></div><button class="ic" data-close="acct" aria-label="Close">${IC.x}</button></div>`;
+ if(canWrite)return head+`<p class="amsg ${/Not|Offline/.test(syncMsg)?'bad':''}">${esc(syncMsg||'Synced')}</p><p class="amsg">Changes here reach your other unlocked devices within about ten seconds.</p><div class="row"><button class="btn" data-signout>Lock this device</button></div>`;
+ return head+`<p class="amsg">Enter your garage passcode to edit and sync between your Mac and iPhone. You only need to do this once per device.</p>
+ <form class="af" id="authf"><input id="apw" type="password" autocomplete="current-password" required minlength="8" placeholder="Passcode" aria-label="Passcode" autocapitalize="characters" spellcheck="false">
+ <div class="row"><button class="btn pri" ${acctBusy?'disabled':''}>Unlock</button></div></form>
+ ${acctMsg?`<p class="amsg ${acctBad?'bad':''}">${esc(acctMsg)}</p>`:''}`}
+async function doAuth(){const pw=$('#apw').value.trim().toUpperCase();if(pw.length<8){acctMsg='That passcode is too short.';acctBad=true;render();return}
+ acctBusy=true;acctMsg='';render();
+ try{const r=await fetch(API,{headers:{'x-garage-key':pw},cache:'no-store'});
+  if(r.status===401){acctMsg='Wrong passcode.';acctBad=true}
+  else if(!r.ok){acctMsg='Could not reach the garage. Try again when online.';acctBad=true}
+  else{const j=await r.json();KEYV=pw;try{localStorage.setItem('garage-key',pw)}catch(e){}setEditor(j.editor);lastAt=j.updatedAt;S=migrate4(migrate3(migrate(j.state)));try{localStorage.setItem('garage-v1',JSON.stringify(S))}catch(e){}acctMsg='';acctBad=false;setNote('Synced')}}
+ catch(e){acctMsg='Could not reach the garage. Try again when online.';acctBad=true}
+ acctBusy=false;render()}
+
+/* ---------- timers ---------- */
+function stat(t,b){const r=[];let kmL=null,dL=null;
+ if(t.everyKm){kmL=t.everyKm-Math.max(0,b.odo-Math.min(t.lastKm,b.odo));r.push(1-kmL/t.everyKm)}
+ if(t.everyDays){dL=t.everyDays-daysSince(t.lastDate);r.push(1-dL/t.everyDays)}
+ const p=Math.max(0,...r);return{p,kmL,dL,cls:p>=1?'over':p>=.8?'soon':'ok'}}
+function left(s){const a=[];
+ if(s.kmL!==null)a.push(s.kmL<0?km(-s.kmL)+' over':km(s.kmL)+' left');
+ if(s.dL!==null)a.push(s.dL<0?(-s.dL)+' d over':s.dL===0?'due today':s.dL+' d left');return a.join(' · ')}
+const worst=(tasks,b)=>tasks.reduce((w,t)=>{const c=stat(t,b).cls;return c==='over'||w==='over'?'over':c==='soon'||w==='soon'?'soon':'ok'},'ok');
+
+/* ---------- UI ---------- */
+let overview=true,cur=IDS[0],selCat=null,selPart=null,editing=false,keyOn=false;
+const bikeState=()=>S.bikes[cur];
+const B_=()=>BIKES[cur];
+const partTasks=(pid,b)=>b.tasks.filter(t=>t.part===pid);
+const catTasks=(cid,b)=>b.tasks.filter(t=>B_().catOf[t.part]===cid);
+const hex=c=>'#'+c.toString(16).padStart(6,'0');
+function renderBikes(){$('#bikes').innerHTML=`<button class="bk" data-all aria-pressed="${overview}">All</button>`+IDS.map(id=>{const b=S.bikes[id],w=worst(b.tasks,b),n=b.tasks.filter(t=>stat(t,b).cls!=='ok').length;
+ return `<button class="bk" data-bike="${id}" aria-pressed="${!overview&&id===cur}" title="${n?n+' due':'All good'}"><span class="dot ${w}"></span>${esc(BIKES[id].name)}</button>`}).join('');
+ $('#keyb').setAttribute('aria-pressed',keyOn);
+ $('#legend').innerHTML=keyOn&&!overview?B_().cats.map(c=>`<button class="lg${selCat===c.id?' on':''}" data-cat="${c.id}"><i style="background:${hex(c.color)}"></i>${esc(c.name)}</button>`).join(''):'';}
+const IC={chev:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>',
+ x:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+ back:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>',
+ copy:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a1 1 0 0 1 1-1h9"/></svg>',
+ ok:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>'};
+let openBike=false,openCat=false,openPart=false;
+const every=t=>[t.everyKm?km(t.everyKm):'',t.everyDays?t.everyDays+' days':''].filter(Boolean).join(' or ');
+function taskHTML(t,b,showPart){const s=stat(t,b),part=B_().part[t.part];
+ return `<div class="task"><div class="tr"><span class="tn">${showPart?`<button data-part="${esc(t.part)}">${esc(t.name)}</button>`:esc(t.name)}</span><span class="tl ${s.cls}">${esc(left(s))}</span><button class="ok-b" data-done="${esc(t.id)}" aria-label="Mark ${esc(t.name)} done today" title="Done today">${IC.ok}</button></div>
+ <div class="bar"><i class="${s.cls}" style="width:${Math.min(100,s.p*100).toFixed(1)}%"></i></div>
+ <div class="meta more"><span>${showPart&&part?esc(part.name)+' · ':''}every ${every(t)} · last ${fmtDate(t.lastDate)}</span>${showPart?'':`<button class="lnk" data-del="${esc(t.id)}">Remove</button>`}</div></div>`}
+function bikeCard(){const b=bikeState(),B=B_();
+ const due=b.tasks.map(t=>[t,stat(t,b)]).sort((a,c)=>c[1].p-a[1].p);
+ const nOver=due.filter(d=>d[1].cls==='over').length,nSoon=due.filter(d=>d[1].cls==='soon').length;
+ return `<div class="hd"><div><h2>${esc(B.name)}</h2><p class="sub">${esc(B.sub)} · ${km(b.odo)}${nOver?` · <b class="over">${nOver} overdue</b>`:''}${nSoon?` · <b class="soon">${nSoon} soon</b>`:''}${!nOver&&!nSoon?' · all good':''}</p></div>
+ <button class="ic" data-close="bike" aria-label="Close details">${IC.x}</button></div>
+ <h3>Next up</h3>${due.slice(0,6).map(d=>taskHTML(d[0],b,true)).join('')}
+ <div class="more"><h3>Parts by category</h3><div class="cats">${B.cats.map(c=>{const ts=catTasks(c.id,b),w=worst(ts,b);return `<button class="prow" data-cat="${c.id}"><span class="dot ${w}"></span><span class="pn">${esc(c.name)}</span><span class="tl">${c.parts.length} parts</span></button>`}).join('')}</div>
+ <h3>Details</h3><dl>${b.details.map((r,i)=>(!canWrite&&PRIVATE.has(r[0]))?'':`<dt>${esc(r[0])}</dt><dd>${editing?`<input data-det="${i}" value="${esc(r[1])}" aria-label="${esc(r[0])}">`:esc(r[1]||'—')}</dd>`).join('')}
+ ${editing?`<dt>Odometer</dt><dd><input data-odo type="number" value="${Math.round(b.odo)}" aria-label="Odometer km"></dd>`:''}</dl>
+ <div class="row"><button class="btn ${editing?'pri':''}" data-edit>${editing?'Save details':'Edit details'}</button></div>
+ <div class="hd2" style="margin-top:14px"><h3 style="margin:0">History</h3>${b.log.length?`<button class="lnkm${armed===cur?' arm':''}" data-clear="${cur}">${armed===cur?'Confirm clear':'Clear history'}</button>`:''}</div>
+ ${b.log.length?`<ul class="log">${b.log.slice(-6).reverse().map(l=>`<li><span>${esc(l.text)}</span><time>${fmtDate(l.date)}</time></li>`).join('')}</ul>`:'<p class="empty">No history yet.</p>'}</div>`}
+function catCard(){const b=bikeState(),c=B_().cat[selCat];const ts=catTasks(c.id,b),nDue=ts.filter(t=>stat(t,b).cls!=='ok').length;
+ return `<div class="hd"><div class="ht"><i class="sw" style="background:${hex(c.color)}"></i><div><h2>${esc(c.name)}</h2><p class="sub">${c.parts.length} key parts${nDue?` · <b class="${worst(ts,b)}">${nDue} due</b>`:''}</p></div></div>
+ <div class="hb"><button class="ic exp" data-exp="cat" aria-expanded="${openCat}" aria-label="${openCat?'Show less':'Show more'}">${IC.chev}</button><button class="ic" data-close="cat" aria-label="Close category">${IC.x}</button></div></div>
+ <div class="plist">${c.parts.map(p=>{const pt=partTasks(p.id,b),w=pt.length?worst(pt,b):'none',top=pt.map(t=>stat(t,b)).sort((x,y)=>y.p-x.p)[0];
+  return `<button class="prow" data-part="${p.id}"><span class="dot ${w}"></span><span class="pn">${esc(p.name)}${((SPARES[cur]||{})[p.id]||{}).links?.length?'<i class="hasbuy" title="Spare available">↗</i>':''}${p.note?`<small class="more">${esc(p.note)}</small>`:''}</span><span class="tl ${top?top.cls:''}">${top&&top.cls!=='ok'?esc(left(top)):''}</span></button>`}).join('')}</div>`}
+function spareHTML(pid){const sp=(SPARES[cur]||{})[pid];if(!sp)return '';
+ const links=(sp.links||[]).filter(l=>/^https:\/\//.test(l[1]));
+ return `<div class="spare"><div class="pnum"><span class="lbl">Part</span><span class="pv">${esc(sp.pn)}</span><button class="cp" data-copy="${esc(sp.pn)}" aria-label="Copy part name" title="Copy">${IC.copy}</button></div>
+ ${sp.tip?`<p class="tip">${esc(sp.tip)}</p>`:''}${links.length?`<div class="buy">${links.map(l=>`<a href="${esc(l[1])}" target="_blank" rel="noopener">${esc(l[0])}<span aria-hidden="true">↗</span></a>`).join('')}</div>`:''}</div>`}
+function partCard(){const b=bikeState(),B=B_(),p=B.part[selPart];const ts=partTasks(selPart,b);const has=shown&&shown.parts[selPart]&&shown.parts[selPart].meshes.length;
+ const where=has?'':p.at?`Not in the 3D model · shown at ${esc(B.part[p.at].name.toLowerCase())}`:'Not in the 3D model';
+ return `<div class="hd"><div class="ht"><button class="ic" data-close="part" aria-label="Back to ${esc(B.cat[B.catOf[selPart]].name)}">${IC.back}</button><div><h2>${esc(p.name)}</h2><p class="sub">${esc(B.cat[B.catOf[selPart]].name)}</p></div></div>
+ <div class="hb"><button class="ic exp" data-exp="part" aria-expanded="${openPart}" aria-label="${openPart?'Show less':'Show more'}">${IC.chev}</button></div></div>
+ ${p.note||where?`<p class="note2">${esc(p.note)}${where?`<small>${where}</small>`:''}</p>`:''}
+ ${spareHTML(selPart)}
+ <div>${ts.length?ts.map(t=>taskHTML(t,b,false)).join(''):'<p class="empty">No service items yet.</p>'}</div>
+ <div class="more addh"><h3>Add a service item</h3><form class="f" id="addf"><div><label for="an">Name</label><input id="an" required placeholder="e.g. Replace pads"></div><div><label for="ak">Every km</label><input id="ak" type="number" min="0" placeholder="—"></div><div><label for="ad">Every days</label><input id="ad" type="number" min="0" placeholder="—"></div><div class="row" style="grid-column:1/-1;margin:0"><button class="btn pri">Add item</button></div></form></div>`}
+function layer(cls,html,key,open){const st=$('#stack');let c=st.querySelector('.card.'+cls);
+ if(html==null){c&&c.remove();return null}
+ const fresh=!c||c.dataset.k!==key;const top=c&&!fresh?c.scrollTop:0;
+ if(!c){c=document.createElement('section');c.className='card '+cls;st.append(c)}
+ if(fresh){c.classList.remove('in');void c.offsetWidth;c.classList.add('in');c.dataset.k=key}
+ c.innerHTML=html;c.classList.toggle('open',open);c.scrollTop=top;return c}
+let showDet=false,lastDock=-1,armed=null,armT=null;
+function dockHTML(){const b=bikeState(),B=B_(),i=IDS.indexOf(cur)+1;
+ const due=b.tasks.map(t=>[t,stat(t,b)]).sort((a,c)=>c[1].p-a[1].p);
+ const nOver=due.filter(d=>d[1].cls==='over').length,nSoon=due.filter(d=>d[1].cls==='soon').length;
+ const since=ago(30),recent=b.log.filter(l=>l.date>=since);
+ const rideKm=recent.reduce((a,l)=>{const m=/^Ride, ([\d.]+) km/.exec(l.text);return a+(m?+m[1]:0)},0);
+ const done=recent.filter(l=>!/^Ride, |Garage set up/.test(l.text)).length;
+ return `<article class="blk"><div class="hd2"><span class="lab">Bike ${String(i).padStart(2,'0')}/${String(IDS.length).padStart(2,'0')}</span><button class="lnkm" data-det>Details ↗</button></div>
+  <h2>${esc(B.name)}</h2><span class="lab" style="margin-top:-4px">${esc(B.sub)}</span>
+  <div class="brow"><div class="odo"><span class="dm">${Math.round(b.odo)}</span><span class="lab">km</span></div>
+  <form class="ride" id="ride"><input id="rkm" type="number" inputmode="decimal" min="0" step="0.1" placeholder="+ km" aria-label="Ride distance in km"><button class="btn pri">Log</button></form></div></article>
+ <article class="blk"><div class="hd2"><span class="lab">Next up</span><span class="lab">${due.length} items</span></div>${due.slice(0,3).map(d=>taskHTML(d[0],b,true)).join('')}</article>
+ <article class="blk"><div class="hd2"><span class="lab">Last 30 days</span>${b.log.length?`<button class="lnkm${armed===cur?' arm':''}" data-clear="${cur}">${armed===cur?'Confirm clear':'Clear history'}</button>`:''}</div><div class="nums"><div><b class="dm">${Math.round(rideKm)}</b><span class="lab">km logged</span></div><div><b class="dm">${done}</b><span class="lab">services</span></div><div><b class="dm ${nOver?'over':''}">${nOver}</b><span class="lab">overdue</span></div></div>
+  <span class="lab">${nSoon?`<span style="color:var(--acc)">${nSoon} due soon</span>`:'Nothing due soon'}</span></article>
+ <article class="blk"><div class="hd2"><span class="lab">Parts · ${B.cats.length} groups</span></div><div class="cg">${B.cats.map(c=>{const w=worst(catTasks(c.id,b),b);return `<button data-cat="${c.id}"><span class="dot ${w}"></span>${esc(c.name)}</button>`}).join('')}</div></article>`}
+function overviewDock(){const since=ago(30);let km30=0,svc=0,over=0,soon=0;const all=[];
+ const cards=IDS.map((id,i)=>{const b=S.bikes[id],B=BIKES[id];const st=b.tasks.map(t=>[t,stat(t,b)]);
+  const o=st.filter(x=>x[1].cls==='over').length,so=st.filter(x=>x[1].cls==='soon').length;over+=o;soon+=so;
+  st.forEach(x=>all.push([id,x[0],x[1]]));
+  for(const l of b.log){if(l.date<since)continue;const m=/^Ride, ([\d.]+) km/.exec(l.text);if(m)km30+=+m[1];else if(!/Garage set up/.test(l.text))svc++}
+  return `<article class="blk"><div class="hd2"><span class="lab">Bike ${String(i+1).padStart(2,'0')}/${String(IDS.length).padStart(2,'0')}</span><button class="lnkm" data-bike="${id}">Open ↗</button></div>
+  <h2>${esc(B.name)}</h2><span class="lab" style="margin-top:-4px">${esc(B.sub)}</span>
+  <div class="brow"><div class="odo"><span class="dm">${Math.round(b.odo)}</span><span class="lab">km</span></div><span class="lab">${o?`<span style="color:var(--bad)">${o} over</span>`:''}${o&&so?' · ':''}${so?`<span style="color:var(--acc)">${so} soon</span>`:''}${!o&&!so?'All good':''}</span></div></article>`});
+ all.sort((a,c)=>c[2].p-a[2].p);
+ const next=all.slice(0,3).map(([id,t,s])=>`<div class="task"><div class="tr"><span class="tn"><button data-open="${id}|${esc(t.part)}">${esc(t.name)}</button></span><span class="tl ${s.cls}">${esc(left(s))}</span><button class="ok-b" data-done2="${id}|${esc(t.id)}" aria-label="Mark ${esc(t.name)} done today" title="Done today">${IC.ok}</button></div><div class="bar"><i class="${s.cls}" style="width:${Math.min(100,s.p*100).toFixed(1)}%"></i></div><div class="lab" style="margin-top:4px;font-size:10px">${esc(BIKES[id].name)}</div></div>`).join('');
+ return cards.join('')}
+function render(){renderBikes();
+ const rk=document.activeElement&&document.activeElement.id==='rkm'?$('#rkm').value:null;
+ $('#dock').innerHTML=overview?overviewDock():dockHTML();$('#dock').classList.toggle('ov',overview);if(rk!=null){$('#rkm').value=rk;$('#rkm').focus()}
+ {const dh=$('#dock').offsetHeight;if(dh!==lastDock){lastDock=dh;document.documentElement.style.setProperty('--dock',dh+'px');if(typeof size==='function'){size();if(!selCat)resetView()}}}
+ layer('acct',showAcct?acctCard():null,'acct',true);
+ if(overview){layer('bike',null);layer('cat',null);layer('part',null);renderPins();return}
+ const c1=layer('bike',showDet?bikeCard():null,cur,true);
+ const c2=layer('cat',selCat?catCard():null,cur+selCat,openCat);
+ const c3=layer('part',selPart?partCard():null,cur+selPart,openPart);
+ if(c1){c1.classList.toggle('under',!!selCat);c1.classList.toggle('under2',!!selPart)}c2&&c2.classList.toggle('under',!!selPart);
+ renderPins()}
+
+document.addEventListener('click',e=>{const t=e.target.closest('button');if(!e.target.closest('#bikes'))$('#bikes').classList.remove('open');if(!t)return;const b=bikeState();
+ if(!canWrite&&(t.dataset.done||t.dataset.done2||t.dataset.del||t.dataset.clear||'edit' in t.dataset))return;
+ if(t.closest('#bikes')&&innerWidth<=700&&t.getAttribute('aria-pressed')==='true'){$('#bikes').classList.toggle('open');return}
+ if(t.closest('#bikes'))$('#bikes').classList.remove('open');
+ if(t.id==='acct'){showAcct=!showAcct;acctMsg='';render();return}
+ if(t.dataset.close==='acct'){showAcct=false;render();return}
+ if('signout' in t.dataset){lock('');showAcct=false;render();return}
+ if('all' in t.dataset){if(!overview)enterOverview()}
+ else if(t.dataset.bike){if(overview||t.dataset.bike!==cur)enterBike(t.dataset.bike)}
+ else if(t.dataset.open){const [bid,pid]=t.dataset.open.split('|');enterBike(bid,BIKES[bid].catOf[pid],pid)}
+ else if(t.dataset.done2){const [bid,tid]=t.dataset.done2.split('|');const bb=S.bikes[bid],k=bb.tasks.find(x=>x.id===tid);if(k){k.lastKm=bb.odo;k.lastDate=today();bb.log.push({date:today(),km:bb.odo,text:k.name});save();render()}}
+ else if(t.dataset.part){choose(B_().catOf[t.dataset.part],t.dataset.part)}
+ else if(t.dataset.cat){choose(selCat===t.dataset.cat&&!selPart&&t.classList.contains('lg')?null:t.dataset.cat,null)}
+ else if(t.dataset.clear){const k=t.dataset.clear;if(armed===k){(k==='all'?IDS:[k]).forEach(id=>{S.bikes[id].log=[]});armed=null;save()}else{armed=k;clearTimeout(armT);armT=setTimeout(()=>{armed=null;render()},4000)}render()}
+ else if('det' in t.dataset){showDet=true;render()}
+ else if(t.dataset.close){if(t.dataset.close==='part')choose(selCat,null);else if(t.dataset.close==='bike'){showDet=false;render()}else choose(null,null)}
+ else if(t.dataset.exp){const k=t.dataset.exp;if(k==='bike')openBike=!openBike;else if(k==='cat')openCat=!openCat;else openPart=!openPart;render()}
+ else if(t.dataset.copy!=null){const v=t.dataset.copy;try{navigator.clipboard.writeText(v).then(()=>{t.classList.add('done');setTimeout(()=>t.classList.remove('done'),1200)},()=>{})}catch(err){}}
+ else if(t.id==='keyb'){keyOn=!keyOn;applyView();render()}
+ else if(t.dataset.done){const k=b.tasks.find(x=>x.id===t.dataset.done);if(k){k.lastKm=b.odo;k.lastDate=today();b.log.push({date:today(),km:b.odo,text:k.name});save();render()}}
+ else if(t.dataset.del){b.tasks=b.tasks.filter(x=>x.id!==t.dataset.del);save();render()}
+ else if('edit' in t.dataset){if(editing){document.querySelectorAll('[data-det]').forEach(i=>b.details[+i.dataset.det][1]=i.value.trim());const o=document.querySelector('[data-odo]');if(o&&o.value!==''&&isFinite(+o.value)){b.odo=Math.max(0,+o.value);b.tasks.forEach(t=>{if(t.lastKm>b.odo)t.lastKm=b.odo})}save()}editing=!editing;if(editing)openBike=true;render()}});
+document.addEventListener('submit',e=>{e.preventDefault();if(e.target.id==='authf'){doAuth();return}if(!canWrite)return;const b=bikeState();
+ if(e.target.id==='ride'){const v=parseFloat($('#rkm').value);if(v>0){b.odo+=v;b.log.push({date:today(),km:b.odo,text:'Ride, '+v+' km'});$('#rkm').value='';save();render()}}
+ if(e.target.id==='addf'){const n=$('#an').value.trim(),k=+$('#ak').value||0,d=+$('#ad').value||0;if(!n||(!k&&!d)){$('#ak').focus();return}
+  b.tasks.push({id:'c'+Date.now(),part:selPart,name:n,everyKm:k,everyDays:d,lastKm:b.odo,lastDate:today()});save();render()}});
+addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(selPart)choose(selCat,null);else if(selCat)choose(null,null);else if(showAcct){showAcct=false;render()}else if(showDet){showDet=false;render()}else if(!overview)enterOverview()});
+
+/* ---------- 3D ---------- */
+const canvas=$('#c');
+const R=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});
+R.setPixelRatio(Math.min(devicePixelRatio,2));R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.05;R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
+const scene=new THREE.Scene();scene.environment=new THREE.PMREMGenerator(R).fromScene(new RoomEnvironment(),.04).texture;scene.environmentIntensity=.8;
+const cam=new THREE.PerspectiveCamera(32,1,.05,50);cam.position.set(.6,.9,3.4);
+const ctl=new OrbitControls(cam,canvas);ctl.target.set(0,.5,0);ctl.enableDamping=true;ctl.dampingFactor=.08;ctl.minDistance=.45;ctl.maxDistance=16;ctl.maxPolarAngle=Math.PI*.52;ctl.autoRotate=true;ctl.autoRotateSpeed=.6;ctl.enablePan=false;
+const composer=new EffectComposer(R);composer.addPass(new RenderPass(scene,cam));
+const bloom=new UnrealBloomPass(new THREE.Vector2(256,256),.5,.35,.95);composer.addPass(bloom);composer.addPass(new OutputPass());
+const key=new THREE.DirectionalLight(0xffffff,2.2);key.position.set(1.5,3.5,2.2);key.castShadow=true;key.shadow.mapSize.set(2048,2048);Object.assign(key.shadow.camera,{left:-2.8,right:2.8,top:2.2,bottom:-2.2,near:.5,far:8});key.shadow.radius=6;key.shadow.bias=-.0004;scene.add(key);
+const rim=new THREE.DirectionalLight(0xfff1e6,1.6);rim.position.set(-2.5,1.6,-2);scene.add(rim);
+const hemi=new THREE.HemisphereLight(0xffffff,0x444444,.6);scene.add(hemi);
+const floor=new THREE.Mesh(new THREE.CircleGeometry(3,64),new THREE.ShadowMaterial({opacity:.22}));floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
+
+
+const models={},loading={};
+const loader=new GLTFLoader();
+function fetchGLB(id){if(loading[id])return loading[id];
+ return loading[id]=(async()=>{const r=await fetch(BIKES[id].file);if(!r.ok)throw new Error('HTTP '+r.status);
+  const total=+r.headers.get('content-length')||0,rd=r.body.getReader(),chunks=[];let got=0;
+  for(;;){const {done,value}=await rd.read();if(done)break;chunks.push(value);got+=value.length;LP[id]=[got,total];prog()}
+  const buf=new Uint8Array(got);let o=0;for(const c of chunks){buf.set(c,o);o+=c.length}
+  const glb=toGLB(JSON.parse(new TextDecoder().decode(buf)));
+  const g=await loader.parseAsync(glb.buffer,'');return build(id,g.scene)})()}
+/* glTF JSON with data: URIs -> in-memory GLB, so nothing is fetched from data: URIs */
+function b64(u){const s=atob(u.slice(u.indexOf(',')+1)),a=new Uint8Array(s.length);for(let i=0;i<s.length;i++)a[i]=s.charCodeAt(i);return a}
+function toGLB(g){const parts=[],starts=[];let off=0;const p4=n=>(n+3)&~3;
+ (g.buffers||[]).forEach((b,i)=>{const d=b.uri?b64(b.uri):new Uint8Array(b.byteLength);starts[i]=off;parts.push([off,d]);off=p4(off+d.length)});
+ for(const v of g.bufferViews||[]){v.byteOffset=(v.byteOffset||0)+starts[v.buffer||0];v.buffer=0}
+ for(const im of g.images||[]){if(im.uri&&im.uri.startsWith('data:')){const d=b64(im.uri);im.mimeType=im.mimeType||im.uri.slice(5,im.uri.indexOf(';'));g.bufferViews.push({buffer:0,byteOffset:off,byteLength:d.length});im.bufferView=g.bufferViews.length-1;delete im.uri;parts.push([off,d]);off=p4(off+d.length)}}
+ g.buffers=[{byteLength:off}];
+ const js=new TextEncoder().encode(JSON.stringify(g)),jl=p4(js.length),total=12+8+jl+8+off;
+ const out=new Uint8Array(total),dv=new DataView(out.buffer);dv.setUint32(0,0x46546C67,true);dv.setUint32(4,2,true);dv.setUint32(8,total,true);
+ dv.setUint32(12,jl,true);dv.setUint32(16,0x4E4F534A,true);out.fill(32,20,20+jl);out.set(js,20);
+ const bo=20+jl;dv.setUint32(bo,off,true);dv.setUint32(bo+4,0x004E4942,true);for(const [o,d] of parts)out.set(d,bo+8+o);return out}
+let waiting=false;function showLoad(v){waiting=!!v;$('#load').style.opacity=v?1:0}
+const LP={};function prog(){if(!waiting)return;let got=0,total=0;for(const k in LP){got+=LP[k][0];total+=LP[k][1]||12e6}$('#lbar').style.width=(total?got/total*100:50)+'%';$('#ltxt').textContent=(got/1048576).toFixed(1)+(total?' of '+(total/1048576).toFixed(1):'')+' MB'}
+function build(id,root){const B=BIKES[id];const box=new THREE.Box3().setFromObject(root),c=box.getCenter(new THREE.Vector3());
+ root.position.set(-c.x,-box.min.y,-c.z);const grp=new THREE.Group();grp.add(root);grp.updateMatrixWorld(true);
+ const parts={};for(const pid in B.part)parts[pid]={meshes:[]};
+ root.traverse(o=>{if(!o.isMesh)return;o.castShadow=true;o.receiveShadow=true;
+  o.material=o.material.clone();o.userData.base={t:o.material.transparent,op:o.material.opacity,dw:o.material.depthWrite,em:o.material.emissive?o.material.emissive.getHex():0,ei:o.material.emissiveIntensity??1};
+  let hit=null;for(let n=o;n&&n!==root&&!hit;n=n.parent){const m=B.match.find(([pid,re])=>re.test(n.name||''));if(m)hit=m[0]}
+  if(hit){o.userData.part=hit;o.userData.cat=B.catOf[hit];o.userData.kc=B.cat[B.catOf[hit]].color;parts[hit].meshes.push(o)}});
+ for(const pid in parts){const P=parts[pid];if(P.meshes.length){P.box=new THREE.Box3();P.meshes.forEach(m=>P.box.expandByObject(m))}}
+ const pins={};
+ for(const cat of B.cats){const d=cat.pin,P=parts[d.of];if(!P||!P.meshes.length)continue;
+  let ms=d.re?P.meshes.filter(m=>{for(let n=m;n&&n!==root;n=n.parent)if(d.re.test(n.name||''))return true}):P.meshes;if(!ms.length)ms=P.meshes;
+  const bb=new THREE.Box3();ms.forEach(m=>bb.expandByObject(m));const ctr=bb.getCenter(new THREE.Vector3()),sz=bb.getSize(new THREE.Vector3());
+  let pos;if(d.ring){const a=d.ang??.75,r=sz.y/2*d.ring;pos=new THREE.Vector3(ctr.x+Math.cos(a)*r,ctr.y+Math.sin(a)*r,bb.max.z)}
+  else{const f=d.f||[.5,.5,.5];pos=new THREE.Vector3(bb.min.x+sz.x*f[0],bb.min.y+sz.y*f[1],bb.min.z+sz.z*f[2])}
+  const cb=new THREE.Box3();cat.parts.forEach(p=>{if(parts[p.id].box)cb.union(parts[p.id].box)});pins[cat.id]={pos,box:cb.isEmpty()?bb:cb}}
+ const lamps=addLamps(root,grp);
+ lastLit=-1;
+ grp.visible=false;scene.add(grp);return models[id]={grp,root,parts,pins,lamps}}
+
+let shown=null;
+const SLOT={canyon:{z:-.5,s:-1},cowboy:{z:.5,s:1}};
+async function showBike(id){
+ for(const k in models){const o=models[k];if(k!==id&&o.grp.visible){const to=o.grp.position.x<=0?-3.4:3.4;tween(o.grp.position,{x:to},550).then(()=>{if(overview||cur!==k)o.grp.visible=false})}}
+ resetView();
+ if(!models[id]){showLoad(1);$('#ltxt').textContent='Wheeling it in…'}
+ let m;try{m=await fetchGLB(id)}catch(e){$('#ltxt').textContent='Could not load the model.';return}
+ if(id!==cur||overview)return;showLoad(0);shown=m;applyView();
+ if(!m.grp.visible){m.grp.visible=true;m.grp.position.x=3.2}tween(m.grp.position,{x:0,z:0},750);buildPins();render();if(selCat)choose(selCat,selPart);
+ IDS.filter(x=>!models[x]&&x!==id).forEach(x=>setTimeout(()=>fetchGLB(x).catch(()=>{}),1500))}
+
+async function showAll(){shown=null;buildPins();resetView();
+ if(IDS.some(k=>!models[k])){showLoad(1);$('#ltxt').textContent='Wheeling them in…'}
+ const ms=await Promise.all(IDS.map(k=>fetchGLB(k).catch(()=>null)));if(!overview)return;showLoad(0);
+ IDS.forEach((k,i)=>{const m=ms[i];if(!m)return;const sl=SLOT[k]||{z:(i-(IDS.length-1)/2)*.84,s:i%2?1:-1};if(!m.grp.visible){m.grp.visible=true;m.grp.position.set(sl.s*3.4,0,sl.z)}tween(m.grp.position,{x:0,z:sl.z},800)});applyView();render()}
+function setHash(h){if(location.hash.slice(1)!==h){try{history.replaceState(null,'','#'+h)}catch(e){location.hash=h}}}
+function enterOverview(){setHash('all');overview=true;selCat=selPart=null;showDet=false;editing=false;ctl.autoRotate=true;render();showAll()}
+function enterBike(id,cid,pid){setHash(id);overview=false;cur=id;selCat=cid||null;selPart=pid||null;showDet=false;editing=false;openCat=false;render();showBike(id)}
+const tweens=new Set();
+function tween(obj,to,ms){return new Promise(res=>{const from={};for(const k in to)from[k]=obj[k];const t0=performance.now();
+ const tw={step(now){let p=Math.min(1,(now-t0)/ms);const e=1-Math.pow(1-p,3);for(const k in to)obj[k]=from[k]+(to[k]-from[k])*e;if(p>=1){tweens.delete(tw);res()}}};tweens.add(tw)})}
+function flyTo(target,dist){const dir=cam.position.clone().sub(ctl.target).normalize();const side=Math.abs(target.z)>.02?Math.sign(target.z):(dir.z<0?-1:1);if(dir.z*side<.25){dir.z=.6*side;dir.normalize()}
+ const pos=target.clone().add(dir.multiplyScalar(dist));const t=ctl.target;tween(t,{x:target.x,y:target.y,z:target.z},900);tween(cam.position,{x:pos.x,y:pos.y,z:pos.z},900)}
+function resetView(){ctl.autoRotate=true;const t=ctl.target;tween(t,{x:0,y:.5,z:0},900);if(overview){const d=fitD()*1.12;tween(cam.position,{x:Math.sin(.62)*d,y:1.25,z:Math.cos(.62)*d},900);return}const d=fitD();tween(cam.position,{x:.6*d/3.6,y:.95,z:d},900)}
+/* which parts are 'in focus' for the current selection */
+function focusSet(){if(!shown||overview)return null;const B=B_();
+ if(selPart){const p=B.part[selPart];const id=shown.parts[selPart].meshes.length?selPart:(p.at||null);return id?new Set([id]):new Set(B.cat[selCat].parts.map(x=>x.id))}
+ if(selCat)return new Set(B.cat[selCat].parts.map(x=>x.id));return null}
+function applyView(){const fs=overview?null:focusSet();const list=overview?Object.values(models):shown?[shown]:[];
+ for(const md of list)md.root.traverse(o=>{if(!o.isMesh)return;const m=o.material,b=o.userData.base;const inF=!fs||(o.userData.part&&fs.has(o.userData.part));
+  if(inF){m.transparent=b.t;m.opacity=b.op;m.depthWrite=b.dw}else{m.transparent=true;m.opacity=.07;m.depthWrite=false}
+  o.userData.sel=!!fs&&inF;paint(o);m.needsUpdate=true})}
+function paint(o){const m=o.material,b=o.userData.base,g=o.userData.glow;if(!m.emissive)return;
+ if(g&&lit.v>0){m.emissive.setHex(g.c);m.emissiveIntensity=g.i*lit.v}
+ else if(keyOn&&o.userData.kc!=null){m.emissive.setHex(o.userData.kc);m.emissiveIntensity=dark?.45:.6}
+ else{m.emissive.setHex(b.em);m.emissiveIntensity=b.ei}}
+function choose(cid,pid){const prevCat=selCat;selCat=cid;selPart=pid;editing=false;if(cid!==prevCat)openCat=false;applyView();
+ if(shown&&(cid||pid)){ctl.autoRotate=false;let box=null;
+  if(pid){const p=B_().part[pid];const id=shown.parts[pid].meshes.length?pid:p.at;if(id&&shown.parts[id].box)box=shown.parts[id].box}
+  if(!box&&cid&&shown.pins[cid])box=shown.pins[cid].box;
+  if(box){const c=box.getCenter(new THREE.Vector3()),s=box.getSize(new THREE.Vector3()).length();flyTo(c,(pid?Math.max(1.1,s*2.2):Math.max(1.9,s*1.7))*fitD()/3.6)}}
+ else resetView();render()}
+
+/* pins: one per category */
+let pinEls={};
+function buildPins(){const box=$('#pins');box.innerHTML='';pinEls={};if(!shown||overview)return;
+ for(const c of B_().cats){if(!shown.pins[c.id])continue;const b=document.createElement('button');b.className='pin';b.dataset.cat=c.id;b.setAttribute('aria-label',c.name);
+  b.innerHTML='<i></i><span></span>';b.querySelector('span').textContent=c.name;box.append(b);pinEls[c.id]=b}}
+function renderPins(){const b=bikeState();for(const id in pinEls){const el=pinEls[id];if(!B_().cat[id]){el.remove();delete pinEls[id];continue}
+ el.classList.remove('ok','soon','over');el.classList.add(worst(catTasks(id,b),b));el.classList.toggle('sel',id===selCat);
+ el.style.setProperty('--kc',hex(B_().cat[id].color));el.classList.toggle('key',keyOn)}}
+let mx=-1e4,my=-1e4;const coarse=matchMedia('(pointer: coarse)').matches;
+addEventListener('pointermove',e=>{if(e.pointerType==='mouse'){mx=e.clientX;my=e.clientY}});
+document.addEventListener('pointerleave',()=>{mx=my=-1e4});
+const v=new THREE.Vector3();
+function placePins(){if(!shown||overview)return;const w=innerWidth,h=innerHeight;
+ for(const id in pinEls){v.copy(shown.pins[id].pos).add(shown.grp.position).project(cam);const el=pinEls[id];
+  if(v.z>1){el.style.visibility='hidden';continue}el.style.visibility='';const px=(v.x+1)/2*w,py=(1-v.y)/2*h;el.style.left=px.toFixed(1)+'px';el.style.top=py.toFixed(1)+'px';
+  let o;if(id===selCat)o=1;else if(selCat)o=0;else if(coarse||keyOn)o=.85;else{const d=Math.hypot(px-mx,py-my);o=Math.max(0,Math.min(1,1-(d-60)/110))}
+  const os=o.toFixed(2);if(el.style.opacity!==os)el.style.opacity=os;el.classList.toggle('near',o>.25)}}
+
+/* click on model */
+const ray=new THREE.Raycaster(),ndc=new THREE.Vector2();let down=null;
+canvas.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY];ctl.autoRotate=false});
+canvas.addEventListener('pointerup',e=>{if(!down||(!shown&&!overview))return;const moved=Math.hypot(e.clientX-down[0],e.clientY-down[1]);down=null;if(moved>5){if(!selCat)setTimeout(()=>{if(!selCat)ctl.autoRotate=true},2500);return}
+ ndc.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);ray.setFromCamera(ndc,cam);
+ if(overview){let best=null;for(const k in models){const m=models[k];if(!m.grp.visible)continue;const h=ray.intersectObject(m.root,true)[0];if(h&&(!best||h.distance<best.d))best={k,d:h.distance}}if(best)enterBike(best.k);else ctl.autoRotate=true;return}
+ const hits=ray.intersectObject(shown.root,true).filter(h=>h.object.material.opacity>.5);
+ const hit=hits.find(h=>h.object.userData.part);if(hit){const pid=hit.object.userData.part;choose(B_().catOf[pid],pid)}else if(selPart)choose(selCat,null);else if(selCat)choose(null,null);else ctl.autoRotate=true});
+
+function size(){const w=innerWidth,h=innerHeight,ph=w<=700;R.setSize(w,h,false);composer.setPixelRatio(R.getPixelRatio());composer.setSize(w,h);const P=0,V=(($('#dock')&&$('#dock').offsetHeight)||0)+26;
+ cam.aspect=(w+P)/(h+V);cam.setViewOffset(w+P,h+V,P,V,w,h)}
+const fitD=()=>{const t=Math.tan(THREE.MathUtils.degToRad(cam.fov/2)),h=innerHeight,V=((($('#dock')&&$('#dock').offsetHeight)||0)+26);
+ const usable=Math.max(.3,(h-V-70)/h);return Math.max(3.2,1.08/(t*cam.aspect),.72/(t*usable*h/(h+V)))};
+addEventListener('resize',size);size();
+const clock=new THREE.Clock();let lastLit=-1;
+R.setAnimationLoop(now=>{for(const t of [...tweens])t.step(performance.now());if(lit.v!==lastLit){lastLit=lit.v;applyLit()}const dt=clock.getDelta();ctl.update();if(dark)composer.render();else R.render(scene,cam);placePins()});
+
+
+/* ---------- theme + bike lights ---------- */
+const lit={v:0};let dark=false;
+function addLamps(root,grp){const L=[];const find=re=>{const ms=[];root.traverse(o=>{if(o.isMesh&&re.test(o.name||''))ms.push(o)});return ms};
+ const box=ms=>{const b=new THREE.Box3();ms.forEach(m=>b.expandByObject(m));return b};
+ const head=find(/headlamp.*(diffuser|lens)/i),tail=find(/tail.?light.*(diffuser|lens)/i),leds=find(/level.?led|charge.indicator/i);
+ head.forEach(m=>m.userData.glow={c:0xfff2df,i:9});tail.forEach(m=>{m.userData.glow={c:0xff1408,i:7};m.material.color.setHex(0xe6e4df);m.material.roughness=.35;m.material.transmission=0;});leds.forEach(m=>m.userData.glow={c:0xd6ffe6,i:3});
+ if(head.length){const p=box(head).getCenter(new THREE.Vector3()),f=Math.sign(p.x)||1;
+  /* a modest 'be seen' lamp: narrow, aimed down, short throw, real shadows */
+  const sp=new THREE.SpotLight(0xffefd6,0,3.4,.36,.9,1.7);sp.position.set(p.x+f*.025,p.y,p.z);sp.target.position.set(p.x+f*.95,0,p.z);
+  sp.shadow.mapSize.set(1024,1024);sp.shadow.bias=-.0006;sp.shadow.normalBias=.01;sp.shadow.camera.near=.03;sp.shadow.camera.far=3.4;sp.shadow.radius=3;grp.add(sp,sp.target);
+  const halo=new THREE.PointLight(0xffefd6,0,.28,2);halo.position.set(p.x+f*.03,p.y,p.z);grp.add(halo);
+  L.push({o:sp,max:16,sh:true},{o:halo,max:.25})}
+ if(tail.length){const p=box(tail).getCenter(new THREE.Vector3());
+  const pl=new THREE.PointLight(0xff1a0c,0,.75,2);pl.position.copy(p);grp.add(pl);L.push({o:pl,max:.9})}
+ return L}
+function applyLit(){const v=lit.v;
+ for(const id in models){const m=models[id];for(const l of m.lamps){l.o.intensity=l.max*v;if(l.sh){const on=v>.02;if(l.o.castShadow!==on)l.o.castShadow=on}}
+  m.root.traverse(o=>{if(o.isMesh&&o.userData.glow)paint(o)})}}
+let dotTex=null;
+function dotBg(){const pr=R.getPixelRatio(),w=Math.round(innerWidth*pr),h=Math.round(innerHeight*pr);
+ const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.fillStyle='#0d0d0d';x.fillRect(0,0,w,h);
+ x.fillStyle='rgba(255,255,255,.2)';const g=120*pr,cx=w/2,cy=h/2;
+ for(let X=cx-Math.ceil(cx/g)*g;X<w;X+=g)for(let Y=cy-Math.ceil(cy/g)*g;Y<h;Y+=g){x.beginPath();x.arc(X,Y,1.2*pr,0,7);x.fill()}
+ dotTex&&dotTex.dispose();dotTex=new THREE.CanvasTexture(c);dotTex.colorSpace=THREE.SRGBColorSpace;return dotTex}
+addEventListener('resize',()=>{if(dark)scene.background=dotBg()});
+const darkFloor=new THREE.Mesh(new THREE.CircleGeometry(4,96),new THREE.MeshStandardMaterial({color:0x1a1a1a,roughness:.9,metalness:0,transparent:true,alphaMap:(()=>{const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d'),g=x.createRadialGradient(128,128,20,128,128,128);g.addColorStop(0,'#fff');g.addColorStop(.55,'#888');g.addColorStop(1,'#000');x.fillStyle=g;x.fillRect(0,0,256,256);return new THREE.CanvasTexture(c)})()}));
+darkFloor.rotation.x=-Math.PI/2;darkFloor.position.y=-.001;darkFloor.receiveShadow=true;darkFloor.visible=false;scene.add(darkFloor);
+function setTheme(d,user){dark=d;const r=document.documentElement;
+ if(user){chosen=true;try{localStorage.setItem('garage-theme',d?'dark':'light')}catch(e){}}
+ r.classList.toggle('dk',d);$('#mode').setAttribute('aria-label',d?'Switch to light mode':'Switch to dark mode');
+ tween(key,{intensity:d?.75:2.2},700);tween(rim,{intensity:d?.9:1.6},700);tween(hemi,{intensity:d?.12:.6},700);tween(scene,{environmentIntensity:d?.28:.8},700);
+ rim.color.setHex(d?0xb8c8ff:0xfff1e6);scene.background=d?dotBg():null;darkFloor.visible=d;floor.visible=!d;tween(lit,{v:d?1:0},d?900:400)}
+let chosen=false,saved=null;try{saved=localStorage.getItem('garage-theme')}catch(e){}if(saved)chosen=true;
+const isDark=()=>{if(chosen)return dark;const t=document.documentElement.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches};
+$('#mode').addEventListener('click',()=>setTheme(!dark,true));
+new MutationObserver(()=>{if(isDark()!==dark)setTheme(isDark(),false)}).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(isDark()!==dark)setTheme(isDark(),false)});
+setTheme(saved?saved==='dark':isDark(),false);
+{const h=location.hash.slice(1);if(BIKES[h])enterBike(h);else enterOverview()}
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(BIKES[h]&&(overview||cur!==h))enterBike(h);else if(h==='all'&&!overview)enterOverview()});
+}
+</script>
+</body>
+</html>
