@@ -653,7 +653,8 @@ function csBlur(a){csBlurPlane.visible=true;csBlurPlane.material=csH;csH.uniform
 let csSig='';
 function bakeCS(){let s='';for(const k in models){const g=models[k].grp;if(g.visible)s+=k+g.position.x.toFixed(3)+','+g.position.z.toFixed(3)+'|'}if(s===csSig)return;csSig=s;
  const hide=[floor,darkFloor,csPlane],vis=hide.map(o=>o.visible),au=R.shadowMap.autoUpdate,ca=R.getClearAlpha();hide.forEach(o=>o.visible=false);
- R.shadowMap.autoUpdate=false;scene.overrideMaterial=csDepth;R.setClearAlpha(0);R.setRenderTarget(csRT);R.clear();R.render(scene,csCam);scene.overrideMaterial=null;
+ R.shadowMap.autoUpdate=false;const off=[];scene.traverse(o=>{if(o.isMesh&&o.visible&&!o.castShadow&&o.userData.part){o.visible=false;off.push(o)}});
+ scene.overrideMaterial=csDepth;R.setClearAlpha(0);R.setRenderTarget(csRT);R.clear();R.render(scene,csCam);scene.overrideMaterial=null;off.forEach(o=>o.visible=true);
  csBlur(1.6);csBlur(.6);R.setRenderTarget(null);R.setClearAlpha(ca);R.shadowMap.autoUpdate=au;hide.forEach((o,i)=>o.visible=vis[i])}
 
 /* dark mode floor: a soft, blurred mirror of the bike (desktop), drawn into the floor material */
@@ -716,7 +717,7 @@ function decalTex(c){const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBC
 function addDecal(root,mesh,pos,X,Z,size,mat,part,B){const Y=new THREE.Vector3().crossVectors(Z,X);if(Y.y<0){X.negate();Y.negate()}
  const rot=new THREE.Euler().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X,Y,Z));const g=new DecalGeometry(mesh,pos,rot,size);if(!g.attributes.position.count)return;
  const d=new THREE.Mesh(g,mat.clone());d.position.copy(root.position).negate();d.renderOrder=2;
- d.userData={part,cat:B.catOf[part],kc:B.cat[B.catOf[part]].color,base:{t:true,op:1,dw:false,em:0,ei:1}};root.add(d)}
+ d.userData={part,cat:B.catOf[part],kc:B.cat[B.catOf[part]].color,noShadow:true,base:{t:true,op:1,dw:false,em:0,ei:1}};root.add(d)}
 function finish(root,B){const p=B.paint;if(!p)return;const ray=new THREE.Raycaster(),meshes=[];
  root.traverse(o=>{if(!o.isMesh)return;if(p.re.test(o.name||'')){const m=o.material;m.color.set(p.color);m.metalness=p.metalness;m.roughness=p.roughness;m.metalnessMap=m.roughnessMap=null;
    if('clearcoat' in m){m.clearcoat=1;m.clearcoatRoughness=.14}if(genUV(o,'box',1/.02)){m.normalMap=detail('flake');m.normalScale.set(.1,.1)}m.needsUpdate=true}meshes.push(o)});
@@ -854,7 +855,8 @@ function focusSet(){if(!shown||overview)return null;const B=B_();
 function applyView(){const fs=overview?null:focusSet();const list=overview?Object.values(models):shown?[shown]:[];
  for(const md of list)md.root.traverse(o=>{if(!o.isMesh)return;const m=o.material,b=o.userData.base;const inF=!fs||(o.userData.part&&fs.has(o.userData.part));
   if(inF){m.transparent=b.t;m.opacity=b.op;m.depthWrite=b.dw}else{m.transparent=true;m.opacity=.07;m.depthWrite=false}
-  o.userData.sel=!!fs&&inF;paint(o);m.needsUpdate=true})}
+  o.userData.sel=!!fs&&inF;if(!o.userData.noShadow)o.castShadow=inF;paint(o);m.needsUpdate=true});csSig=''}
+// with a component selected only the selected parts cast shadows (floor, contact and lamp shadows); the faded rest casts none
 function paint(o){const m=o.material,b=o.userData.base,g=o.userData.glow;if(!m.emissive)return;
  if(g&&lit.v>0){m.emissive.setHex(g.c);m.emissiveIntensity=g.i*lit.v}
  else if(keyOn&&o.userData.kc!=null){m.emissive.setHex(o.userData.kc);m.emissiveIntensity=dark?.45:.6}
@@ -917,7 +919,7 @@ const lit={v:0};let dark=false;
 function addLamps(root,grp){const L=[];const find=re=>{const ms=[];root.traverse(o=>{if(o.isMesh&&re.test(o.name||''))ms.push(o)});return ms};
  const box=ms=>{const b=new THREE.Box3();ms.forEach(m=>b.expandByObject(m));return b};
  const head=find(/headlamp.*(diffuser|lens)|knog_blinder_(lens|led|optic)/i),tail=find(/tail.?light.*(diffuser|lens)/i),leds=find(/level.?led|charge.indicator/i);
- head.forEach(m=>m.userData.glow={c:0xfff2df,i:4});tail.forEach(m=>{m.userData.glow={c:0xff1408,i:4};m.material.color.setHex(0xe6e4df);m.material.roughness=.35;m.material.transmission=0;});leds.forEach(m=>m.userData.glow={c:0xd6ffe6,i:1.8});
+ head.forEach(m=>m.userData.glow={c:0xfff2df,i:4});tail.forEach(m=>{m.userData.glow={c:0xff1408,i:4};m.material.map=null;m.material.emissiveMap=null;m.material.color.setHex(0xe6e4df);m.material.roughness=.35;m.material.transmission=0;});leds.forEach(m=>m.userData.glow={c:0xd6ffe6,i:1.8});
  if(head.length){const p=box(head).getCenter(new THREE.Vector3()),f=Math.sign(p.x)||1;
   /* a modest 'be seen' lamp: narrow, aimed down, short throw, real shadows */
   const sp=new THREE.SpotLight(0xffefd6,0,3.4,.36,.9,1.7);sp.position.set(p.x+f*.025,p.y,p.z);sp.target.position.set(p.x+f*.95,0,p.z);
