@@ -397,7 +397,8 @@ const SPARES={
   bell:{pn:'Bell',links:[['Accessories','https://cowboy.com/collections/accessories']]},
   lockacc:{pn:'Frame or chain lock',links:[['Accessories','https://cowboy.com/collections/accessories']]}}
 };
-const IDS=Object.keys(BIKES);
+// bike order matches the All view left to right: the Cowboy stands on the left, so it is bike 01
+const IDS=['cowboy','canyon'].filter(k=>BIKES[k]);
 for(const id of IDS){const B=BIKES[id];B.part={};B.catOf={};for(const c of B.cats)for(const p of c.parts){B.part[p.id]=p;B.catOf[p.id]=c.id}B.cat=Object.fromEntries(B.cats.map(c=>[c.id,c]))}
 const mkTask=(b,t,i)=>({id:'t'+i,part:t[0],name:t[1],everyKm:t[2],everyDays:t[3],lastKm:t[2]?b.odo-t[4]:b.odo,lastDate:ago(t[5]||0)});
 const seed=()=>{const s={v:5,bikes:{}};for(const id of IDS){const b=BIKES[id];
