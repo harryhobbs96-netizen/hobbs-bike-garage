@@ -170,11 +170,17 @@ dd input{text-align:right}
  #dock{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;width:100vw;left:0;transform:none;padding:0 12px;bottom:calc(env(safe-area-inset-bottom) + 8px);scrollbar-width:none}
  #dock::-webkit-scrollbar{display:none}
  .blk{flex:0 0 82vw;scroll-snap-align:center;min-height:150px}
+ #dock.ov{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:auto;left:12px;right:12px;padding:0;overflow:visible}
+ #dock.ov .blk{min-height:0;padding:12px 14px;gap:6px}
+ #dock.ov .blk h2{font-size:19px}
+ #dock.ov .odo .dm{font-size:24px}
+ #dock.ov .brow{gap:6px}#dock.ov .brow>.lab{white-space:nowrap}
  #stack{top:auto;bottom:0;right:0;left:0;width:auto;height:62vh;z-index:7}
  .card{inset:auto 0 0 0;border-radius:18px 18px 0 0;max-height:100%;padding-bottom:calc(16px + env(safe-area-inset-bottom))}
  .card.cat,.card.part{top:auto}.card.under{transform:translateY(-10px) scale(.97)}
  .note{display:none}
 }
+@media(max-width:380px){#dock.ov .blk{padding:12px}#dock.ov .lab,#dock.ov .lnkm{font-size:10px;letter-spacing:.03em}#dock.ov .blk h2{font-size:17px}#dock.ov .odo .dm{font-size:21px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
