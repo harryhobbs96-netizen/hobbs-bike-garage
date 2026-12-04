@@ -209,6 +209,7 @@ import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
 import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 import {FullScreenQuad} from 'three/addons/postprocessing/Pass.js';
+import {DecalGeometry} from 'three/addons/geometries/DecalGeometry.js';
 import {GTAOPass} from 'three/addons/postprocessing/GTAOPass.js';
 import {EXRLoader} from 'three/addons/loaders/EXRLoader.js';
 import {HorizontalBlurShader} from 'three/addons/shaders/HorizontalBlurShader.js';
@@ -228,7 +229,10 @@ const fmtDate=s=>parseYmd(s).toLocaleDateString('en-GB',{day:'numeric',month:'sh
 /* ---------- bikes, categories, parts ---------- */
 const P=(id,name,note,at)=>({id,name,note:note||'',at:at===undefined?undefined:at});
 const BIKES={
- canyon:{name:'Canyon Endurace',sub:'CF SLX 8 Di2 · 2027',paint:{re:/^(frame_endurace|fork_fk0165)/i,color:'#d0bea6'},file:'models/canyon.json?v=3c0ddfb1',
+ canyon:{name:'Canyon Endurace',sub:'CF SLX 8 Di2 · 2027',paint:{re:/^(frame_endurace|fork_fk0165)/i,color:'#bdb3a1',metalness:.6,roughness:.3,
+   marks:[{text:'CANYON',from:[.05,.307],to:[.35,.66],at:.52,len:.34,h:.058,depth:.05,cw:1536,ch:256,track:28,font:'900 230px "Arial Black","Helvetica Neue",Helvetica,Arial,sans-serif'},
+    {text:'ENDURACE SLX',from:[0,.775],to:[.25,.8125],at:.88,len:.08,h:.013,depth:.03,cw:1024,ch:128,track:10,font:'800 104px "Helvetica Neue",Helvetica,Arial,sans-serif'}],
+   sidewall:{text:'SCHWALBE ▮▮▮▮▮ PRO ONE',r:.327,box:.74,font:'700 30px "Helvetica Neue",Helvetica,Arial,sans-serif'}},file:'models/canyon.json?v=3c0ddfb1',
   cats:[
    {id:'frame',name:'Frame & fork',color:0x9aa3ad,pin:{of:'frame',f:[.47,.9,.5]},parts:[P('frame','Frame','Endurace CF SLX, size M, with down tube storage hatch'),P('fork','Fork & headset','FK0165 CF disc')]},
    {id:'train',name:'Drivetrain',color:0xb483ff,pin:{of:'chain'},parts:[P('chain','Chain','Shimano CN-M8100, 116 links'),P('cassette','Cassette','11–34, 12-speed'),P('crank','Crankset','Ultegra 50/34, 165 mm'),P('rd','Rear derailleur','Ultegra Di2'),P('fd','Front derailleur','Ultegra Di2')]},
@@ -615,7 +619,10 @@ const floor=new THREE.Mesh(new THREE.CircleGeometry(3,64),new THREE.ShadowMateri
 /* HDRIs (Poly Haven, CC0, 512x256): a photo studio by day, a concrete garage at night. Used for lighting and reflections only; the page draws the background. */
 const exr=new EXRLoader(),pmrem=new THREE.PMREMGenerator(R),ENVS={},ENVRAW={},ENVROT={studio:-.9,warehouse:2.2};
 function envTex(n){return ENVS[n]??=fetch('env/'+n+'.json').then(r=>r.json()).then(async j=>{const b=Uint8Array.from(atob(j.exr),c=>c.charCodeAt(0)),u=URL.createObjectURL(new Blob([b]));
- const t=await exr.loadAsync(u);URL.revokeObjectURL(u);t.mapping=THREE.EquirectangularReflectionMapping;ENVRAW[n]=t;return pmrem.fromEquirectangular(t).texture})}
+ const t=await exr.loadAsync(u);URL.revokeObjectURL(u);tame(t,10);t.mapping=THREE.EquirectangularReflectionMapping;ENVRAW[n]=t;return pmrem.fromEquirectangular(t).texture})}
+// soft-clamp the HDRI's brightest pixels (studio softbox peaks at ~3700): keeps the light, loses the pinpoint glints on gloss and metal
+function tame(t,k){const d=t.image.data,h=d instanceof Uint16Array,f=h?THREE.DataUtils.fromHalfFloat:v=>v,g=h?THREE.DataUtils.toHalfFloat:v=>v;
+ for(let i=0;i<d.length;i+=4){const r=f(d[i]),gr=f(d[i+1]),b=f(d[i+2]),L=Math.max(r,gr,b);if(L<=k)continue;const s=(k+Math.log(L/k)*k*.5)/L;d[i]=g(r*s);d[i+1]=g(gr*s);d[i+2]=g(b*s)}t.needsUpdate=true}
 let envName=null;
 function applyEnv(){const n=dark?'warehouse':'studio';envName=n;envTex(n).then(tex=>{if(envName!==n)return;scene.environment=tex;scene.environmentRotation.set(0,ENVROT[n],0);ptDirty()}).catch(e=>console.warn('env',e))}
 
@@ -643,7 +650,7 @@ const reflQ=new FullScreenQuad(),reflH=new THREE.ShaderMaterial(HorizontalBlurSh
 function reflBlur(src,dst,mat,u,amt,size){mat.uniforms.tDiffuse.value=src.texture;mat.uniforms[u].value=amt/size;reflQ.material=mat;R.setRenderTarget(dst);reflQ.render(R)}
 const mirror=new THREE.PerspectiveCamera(),reflM=new THREE.Matrix4(),reflU={tRefl:{value:reflB.texture},reflMat:{value:reflM},reflK:{value:0}};
 const _rot=new THREE.Matrix4(),_look=new THREE.Vector3();
-function renderRefl(){const on=REFL&&dark;reflU.reflK.value=on?.3:0;if(!on)return;
+function renderRefl(){const on=REFL&&dark;reflU.reflK.value=on?.225:0;if(!on)return;
  mirror.copy(cam);_rot.extractRotation(cam.matrixWorld);_look.set(0,0,-1).applyMatrix4(_rot).add(cam.position);
  mirror.position.set(cam.position.x,-cam.position.y,cam.position.z);mirror.up.set(0,1,0).applyMatrix4(_rot);mirror.up.y*=-1;mirror.lookAt(_look.x,-_look.y,_look.z);
  mirror.projectionMatrix.copy(cam.projectionMatrix);mirror.projectionMatrixInverse.copy(cam.projectionMatrixInverse);mirror.updateMatrixWorld();
@@ -682,6 +689,37 @@ function detailize(root){root.traverse(o=>{if(o.isMesh&&/tyre|sidewall/i.test(o.
  else if(/^(front|rear)_tyre$/i.test(n)){k='grain';perM=1/.03;ns=.3}                                     // slick road tyres: fine grain (see rubberize)
  if(!k||!genUV(o,k==='turned'?'polar':'box',perM))return;o.material.normalMap=detail(k);o.material.normalScale.set(ns,ns);o.material.needsUpdate=true});
  root.traverse(o=>{if(o.isMesh&&o.userData.rubber)rubberize(o)})}
+
+/* ---------- the Canyon's real finish: metallic champagne with flake, and its markings ---------- */
+/* Markings are set in a plain heavy typeface: they place the names where they sit on the real bike, not a copy of the logotypes. */
+const FLAKE=()=>nrmTex(256,(u,v)=>hash(Math.floor(u*256),Math.floor(v*256)),.9);DETAIL.flake=FLAKE;
+function textCanvas(txt,w,h,font,fill,track){const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.font=font;x.fillStyle=fill;x.textBaseline='middle';
+ const ws=[...txt].map(ch=>x.measureText(ch).width),tw=ws.reduce((a,b)=>a+b,0),gap=track??Math.max(0,(w*.98-tw)/Math.max(1,txt.length-1)),sx=track==null?1:(w*.98)/(tw+gap*(txt.length-1));
+ x.scale(sx,1);let px=(w/sx-(tw+gap*(txt.length-1)))/2;[...txt].forEach((ch,i)=>{x.fillText(ch,px,h/2);px+=ws[i]+gap});return c}
+function arcCanvas(txt,R,deg,font,fill,accent){const S=2048,c=document.createElement('canvas');c.width=c.height=S;const x=c.getContext('2d');x.font=font;x.textBaseline='middle';x.textAlign='center';
+ const ws=[...txt].map(ch=>x.measureText(ch).width*1.08),tot=ws.reduce((a,b)=>a+b,0);let a=deg*Math.PI/180-tot/R/2;
+ [...txt].forEach((ch,i)=>{const t=a+ws[i]/2/R;x.save();x.translate(S/2+R*Math.cos(t),S/2+R*Math.sin(t));x.rotate(t+Math.PI/2);x.fillStyle=(accent&&ch==='▮')?accent:fill;x.fillText(ch==='▮'?'|':ch,0,0);x.restore();a+=ws[i]/R});return c}
+function decalTex(c){const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=R.capabilities.getMaxAnisotropy();return t}
+function addDecal(root,mesh,pos,X,Z,size,mat,part,B){const Y=new THREE.Vector3().crossVectors(Z,X);if(Y.y<0){X.negate();Y.negate()}
+ const rot=new THREE.Euler().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X,Y,Z));const g=new DecalGeometry(mesh,pos,rot,size);if(!g.attributes.position.count)return;
+ const d=new THREE.Mesh(g,mat.clone());d.position.copy(root.position).negate();d.renderOrder=2;
+ d.userData={part,cat:B.catOf[part],kc:B.cat[B.catOf[part]].color,base:{t:true,op:1,dw:false,em:0,ei:1}};root.add(d)}
+function finish(root,B){const p=B.paint;if(!p)return;const ray=new THREE.Raycaster(),meshes=[];
+ root.traverse(o=>{if(!o.isMesh)return;if(p.re.test(o.name||'')){const m=o.material;m.color.set(p.color);m.metalness=p.metalness;m.roughness=p.roughness;m.metalnessMap=m.roughnessMap=null;
+   if('clearcoat' in m){m.clearcoat=1;m.clearcoatRoughness=.05}if(genUV(o,'box',1/.02)){m.normalMap=detail('flake');m.normalScale.set(.1,.1)}m.needsUpdate=true}meshes.push(o)});
+ const frame=meshes.find(o=>/^frame_endurace/i.test(o.name||''));if(!frame)return;root.updateMatrixWorld(true);
+ const off=root.position,W=v=>new THREE.Vector3(v[0]+off.x,v[1]+off.y,0);
+ const gloss=new THREE.MeshPhysicalMaterial({transparent:true,depthWrite:false,roughness:.2,metalness:0,clearcoat:1,clearcoatRoughness:.04,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4});
+ for(const t of p.marks){const a=W(t.from),b=W(t.to),dir=b.clone().sub(a).normalize(),c=a.clone().lerp(b,t.at);
+  const mat=gloss.clone();mat.map=decalTex(textCanvas(t.text,t.cw,t.ch,t.font,'#0c0c0c',t.track));
+  for(const s of [1,-1]){ray.set(new THREE.Vector3(c.x,c.y,s),new THREE.Vector3(0,0,-s));const hit=ray.intersectObject(frame,false)[0];if(!hit)continue;
+   const n=hit.face.normal.clone().transformDirection(frame.matrixWorld);if(n.z*s<0)n.negate();
+   const X=dir.clone().sub(n.clone().multiplyScalar(dir.dot(n))).normalize();addDecal(root,frame,hit.point,X,n,new THREE.Vector3(t.len,t.h,t.depth),mat,'frame',B)}}
+ // tyre sidewalls: the tyre name around the upper sidewall, both tyres, both sides
+ const side=p.sidewall;if(!side)return;const tm=new THREE.MeshStandardMaterial({transparent:true,depthWrite:false,roughness:.7,metalness:0,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4});
+ tm.map=decalTex(arcCanvas(side.text,side.r/side.box*2048,-58,side.font,'#8a8a8a','#d6452c'));
+ for(const o of meshes){if(!/^(front|rear)_tyre$/i.test(o.name||''))continue;const bb=new THREE.Box3().setFromObject(o),c=bb.getCenter(new THREE.Vector3());
+  for(const s of [1,-1])addDecal(root,o,new THREE.Vector3(c.x,c.y,c.z+s*.018),new THREE.Vector3(s,0,0),new THREE.Vector3(0,0,s),new THREE.Vector3(side.box,side.box,.036),tm,'tyres',B)}}
 
 /* rubber: matte, low-reflectance tyres with a soft sheen at grazing angles, varied roughness and a fine grain */
 const RUBR=(()=>{const n=256,d=new Uint8Array(n*n*4);for(let y=0;y<n;y++)for(let x=0;x<n;x++){const v=.72+.2*vnoise(x/n*24,y/n*24,24)+.06*vnoise(x/n*96,y/n*96,96),i=(y*n+x)*4;d[i]=d[i+1]=d[i+2]=v*255;d[i+3]=255}
@@ -767,9 +805,7 @@ function build(id,root){const B=BIKES[id];const box=new THREE.Box3().setFromObje
   let pos;if(d.ring){const a=d.ang??.75,r=sz.y/2*d.ring;pos=new THREE.Vector3(ctr.x+Math.cos(a)*r,ctr.y+Math.sin(a)*r,bb.max.z)}
   else{const f=d.f||[.5,.5,.5];pos=new THREE.Vector3(bb.min.x+sz.x*f[0],bb.min.y+sz.y*f[1],bb.min.z+sz.z*f[2])}
   const cb=new THREE.Box3();cat.parts.forEach(p=>{if(parts[p.id].box)cb.union(parts[p.id].box)});pins[cat.id]={pos,box:cb.isEmpty()?bb:cb}}
- const lamps=addLamps(root,grp);detailize(root);
- // a warmer champagne than the model's own paint, which reads grey under the studio light
- if(B.paint){root.traverse(o=>{if(o.isMesh&&B.paint.re.test(o.name||''))o.material.color.set(B.paint.color)})}
+ const lamps=addLamps(root,grp);detailize(root);finish(root,B);
  lastLit=-1;
  grp.visible=false;scene.add(grp);return models[id]={grp,root,parts,pins,lamps}}
 
@@ -836,8 +872,11 @@ function placePins(){if(!shown||overview)return;const w=canvas.clientWidth,h=can
 
 /* click on model */
 const ray=new THREE.Raycaster(),ndc=new THREE.Vector2();let down=null;
+// after you turn or zoom by hand, the turntable waits 30 s of no input before it starts again
+let manualAt=0,resumeT=0;function manualTurn(){manualAt=performance.now();ctl.autoRotate=false;clearTimeout(resumeT);resumeT=setTimeout(()=>{if(!selCat&&!selPart&&performance.now()-manualAt>=29900)ctl.autoRotate=true},30000)}
+canvas.addEventListener('wheel',manualTurn,{passive:true});
 canvas.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY];ctl.autoRotate=false});
-canvas.addEventListener('pointerup',e=>{if(!down||(!shown&&!overview))return;const moved=Math.hypot(e.clientX-down[0],e.clientY-down[1]);down=null;if(moved>5){if(!selCat)setTimeout(()=>{if(!selCat)ctl.autoRotate=true},2500);return}
+canvas.addEventListener('pointerup',e=>{if(!down||(!shown&&!overview))return;const moved=Math.hypot(e.clientX-down[0],e.clientY-down[1]);down=null;if(moved>5){manualTurn();return}
  {const cr=canvas.getBoundingClientRect();ndc.set((e.clientX-cr.left)/cr.width*2-1,-((e.clientY-cr.top)/cr.height)*2+1)}ray.setFromCamera(ndc,cam);
  if(overview){let best=null;for(const k in models){const m=models[k];if(!m.grp.visible)continue;const h=ray.intersectObject(m.root,true)[0];if(h&&(!best||h.distance<best.d))best={k,d:h.distance}}if(best)enterBike(best.k);else ctl.autoRotate=true;return}
  const hits=ray.intersectObject(shown.root,true).filter(h=>h.object.material.opacity>.5);
@@ -888,11 +927,11 @@ const darkFloor=new THREE.Mesh(new THREE.CircleGeometry(4,96),new THREE.MeshStan
 darkFloor.rotation.x=-Math.PI/2;darkFloor.position.y=-.001;darkFloor.receiveShadow=true;darkFloor.visible=false;scene.add(darkFloor);
 darkFloor.material.onBeforeCompile=sh=>{Object.assign(sh.uniforms,reflU);
  sh.vertexShader='uniform mat4 reflMat;\nvarying vec4 vRefl;\nvarying vec3 vFW;\n'+sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\n vFW=(modelMatrix*vec4(transformed,1.0)).xyz;vRefl=reflMat*vec4(vFW,1.0);');
- sh.fragmentShader='uniform sampler2D tRefl;\nuniform float reflK;\nvarying vec4 vRefl;\nvarying vec3 vFW;\n'+sh.fragmentShader.replace('#include <opaque_fragment>','outgoingLight+=texture(tRefl,vRefl.xy/vRefl.w).rgb*reflK*(1.0-smoothstep(.6,2.2,length(vFW.xz)));\n#include <opaque_fragment>')};
+ sh.fragmentShader='uniform sampler2D tRefl;\nuniform float reflK;\nvarying vec4 vRefl;\nvarying vec3 vFW;\n'+sh.fragmentShader.replace('#include <opaque_fragment>','outgoingLight+=min(texture(tRefl,vRefl.xy/vRefl.w).rgb,vec3(.9))*reflK*(1.0-smoothstep(.6,2.2,length(vFW.xz)));\n#include <opaque_fragment>')};
 function setTheme(d,user){dark=d;const r=document.documentElement;
  if(user){chosen=true;try{localStorage.setItem('garage-theme',d?'dark':'light')}catch(e){}}
  r.classList.toggle('dk',d);$('#mode').setAttribute('aria-label',d?'Switch to light mode':'Switch to dark mode');
- tween(key,{intensity:d?1:1.5},700);tween(rim,{intensity:d?1:.8},700);tween(hemi,{intensity:d?.08:.18},700);tween(scene,{environmentIntensity:d?.5:1},700);
+ tween(key,{intensity:d?1:1.5},700);tween(rim,{intensity:d?1:.8},700);tween(hemi,{intensity:d?.08:.18},700);tween(scene,{environmentIntensity:d?.55:1.15},700);
  rim.color.setHex(d?0xdde3ff:0xfff1e6);scene.background=null;bloom.enabled=d;darkFloor.visible=d;floor.visible=!d;csPlane.material.opacity=d?.9:.6;applyEnv();ptDirty();tween(lit,{v:d?1:0},d?900:400)}
 let chosen=false,saved=null;try{saved=localStorage.getItem('garage-theme')}catch(e){}if(saved)chosen=true;
 const isDark=()=>{if(chosen)return dark;const t=document.documentElement.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches};
