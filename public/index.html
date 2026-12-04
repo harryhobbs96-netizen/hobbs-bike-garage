@@ -264,7 +264,7 @@ const BIKES={
    ['shift','Charge Di2 battery',1000,60,400,25],['cockpit','Replace bar tape',3000,365,2600,200],['cockpit','Check stem and headset bolts',0,180,0,60],
    ['saddle','Check seatpost torque and height',0,180,0,30],['fork','Headset bearing service',0,365,0,200],['frame','Wash and inspect frame',0,21,0,12],
    ['light','Charge front light',0,7,0,0],['computer','Charge and update bike computer',0,30,0,0]]},
- cowboy:{name:'Cowboy Cruiser',sub:'E-bike · belt drive',file:'models/cowboy.json?v=1d0d7986',
+ cowboy:{name:'Cowboy Cruiser',sub:'E-bike · belt drive',strip:/pedal.reflector/i,file:'models/cowboy.json?v=e56f49d5',
   cats:[
    {id:'frame',name:'Frame & structure',color:0x9aa3ad,pin:{of:'frame',f:[.55,.85,.5]},parts:[
      P('frame','Frame','6061 aluminium. Cables, battery dock and controller run inside it.'),P('fork','Fork','Rigid 6061 aluminium, thru-axle front dropout.'),
@@ -296,7 +296,7 @@ const BIKES={
    {id:'ck',name:'Cockpit & contact',color:0xd9b07a,pin:{of:'saddle',re:/hollow.moulded.shell/i},parts:[
      P('cockpit','Handlebar and stem','About 540 mm, 7° sweep, integrated with the stem.'),P('grips','Grips',''),P('saddle','Saddle','Selle Royal.'),P('seatpost','Seatpost','27.2 mm.'),P('seatclamp','Seatpost clamp','')]},
    {id:'acc',name:'Accessories',color:0xa0d468,pin:{of:'guards',re:/^rear.*mudguard/i,f:[.3,.8,.5]},parts:[
-     P('stand','Kickstand','Accessory, not on this bike.',null),P('guards','Mudguards',''),P('reflectors','Reflectors','Front, rear, pedals and wheels.'),
+     P('stand','Kickstand','Accessory, not on this bike.',null),P('guards','Mudguards',''),P('reflectors','Reflectors','Front, rear and wheels.'),
      P('rack','Rear carrier','Integrated rear carrier with side rails and deck.'),P('bell','Bell','',null),P('lockacc','Frame or chain lock','',null)]}],
   match:[['reflectors',/reflector/i],['valves',/valve/i],['cog',/pulley/i],['pads',/caliper.{0,8}(inboard|outboard).pad/i],
    ['motor',/hub.motor|driver.web|rear.motor|motor.end.plate|motor.shell|rear.{0,6}hub/i],['rotors',/(front|rear).{0,4}rotor|disc.track|rotor.spider/i],['belt',/gates/i],['chainring',/chainring/i],
@@ -804,7 +804,7 @@ function toGLB(g){const parts=[],starts=[];let off=0;const p4=n=>(n+3)&~3;
  const bo=20+jl;dv.setUint32(bo,off,true);dv.setUint32(bo+4,0x004E4942,true);for(const [o,d] of parts)out.set(d,bo+8+o);return out}
 let waiting=false;function showLoad(v){waiting=!!v;$('#load').style.opacity=v?1:0}
 const LP={};function prog(){if(!waiting)return;let got=0,total=0;for(const k in LP){got+=LP[k][0];total+=LP[k][1]||12e6}$('#lbar').style.width=(total?got/total*100:50)+'%';$('#ltxt').textContent=(got/1048576).toFixed(1)+(total?' of '+(total/1048576).toFixed(1):'')+' MB'}
-function build(id,root){const B=BIKES[id];const box=new THREE.Box3().setFromObject(root),c=box.getCenter(new THREE.Vector3());
+function build(id,root){const B=BIKES[id];if(B.strip){const rm=[];root.traverse(o=>{if(B.strip.test(o.name||''))rm.push(o)});rm.forEach(o=>o.removeFromParent())}const box=new THREE.Box3().setFromObject(root),c=box.getCenter(new THREE.Vector3());
  root.position.set(-c.x,-box.min.y,-c.z);const grp=new THREE.Group();grp.add(root);grp.updateMatrixWorld(true);
  const parts={};for(const pid in B.part)parts[pid]={meshes:[]};
  root.traverse(o=>{if(!o.isMesh)return;o.castShadow=true;o.receiveShadow=true;
