@@ -28,7 +28,7 @@ LAYOUT: thin top bar; centred stage; four bottom blocks (a scroller on phones); 
 */
 :root{color-scheme:light;--bg:#ebebea;--ink:#111;--mute:#76746f;--card:rgba(255,255,255,.95);--card2:#fff;--line:rgba(0,0,0,.09);--chip:rgba(0,0,0,.05);--acc:#c08400;--bad:#d71921;--dot:rgba(0,0,0,.24);
  --serif:Newsreader,Georgia,serif;--mono:'Space Mono',ui-monospace,monospace;--dm:Doto,'Space Mono',monospace;--sans:Archivo,system-ui,sans-serif;--dock:190px}
-:root.dk{color-scheme:dark;--bg:#020202;--ink:#f2f2f2;--mute:#8b8b8b;--card:rgba(27,27,27,.95);--card2:#232323;--line:rgba(255,255,255,.08);--chip:rgba(255,255,255,.06);--acc:#ffc21a;--bad:#ff3b3b;--dot:rgba(255,255,255,.2)}
+:root.dk{color-scheme:dark;--bg:#0d0d0d;--ink:#f2f2f2;--mute:#8b8b8b;--card:rgba(27,27,27,.95);--card2:#232323;--line:rgba(255,255,255,.08);--chip:rgba(255,255,255,.06);--acc:#ffc21a;--bad:#ff3b3b;--dot:rgba(255,255,255,.2)}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}html.bleed body{height:calc(100lvh + var(--bt) + var(--bb));overflow-x:hidden;overflow-y:visible}html.bleed{--bt:90px;--bb:170px;overscroll-behavior:none;scrollbar-width:none}html.bleed::-webkit-scrollbar{display:none}
 body{margin:0;-webkit-tap-highlight-color:transparent;overscroll-behavior:none;background:var(--bg) radial-gradient(circle,var(--dot) 1.1px,transparent 1.7px) center/120px 120px;color:var(--ink);font:15px/1.5 var(--sans);overflow:hidden}
@@ -61,6 +61,10 @@ h1{margin:0;font:400 27px/1 var(--serif);letter-spacing:-.01em}
 .lg i{width:7px;height:7px;border-radius:50%}.lg.on{box-shadow:inset 0 0 0 1px var(--ink)}
 
 /* pins */
+/* lens: a soft vignette and a little film grain over the 3D view, under the UI */
+#fx{position:absolute;top:0;left:0;width:100%;height:100vh;height:calc(100lvh + var(--bt,0px) + var(--bb,0px));pointer-events:none;z-index:1;background:radial-gradient(ellipse 80% 72% at 50% 46%,transparent 58%,var(--vig) 100%)}
+#fx::after{content:"";position:absolute;inset:0;background-image:var(--grain);background-size:180px 180px;opacity:var(--grainA);mix-blend-mode:overlay}
+:root{--vig:rgba(60,52,40,.08);--grainA:.045}:root.dk{--vig:rgba(0,0,0,.45);--grainA:.035}
 #pins{position:absolute;top:0;left:0;width:100%;height:100vh;height:calc(100lvh + var(--bt,0px) + var(--bb,0px));overflow:hidden;pointer-events:none;z-index:3}
 .pin{position:absolute;left:0;top:0;display:flex;align-items:center;gap:6px;padding:0;border:0;background:none;transform:translate(-14px,-14px);opacity:0;pointer-events:none;transition:opacity .25s}
 .pin.near{pointer-events:auto}
@@ -178,11 +182,12 @@ dd input{text-align:right}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","three/examples/jsm/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","three-mesh-bvh":"https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.8.3/build/index.module.js","three-gpu-pathtracer":"https://cdn.jsdelivr.net/npm/three-gpu-pathtracer@0.0.23/build/index.module.js"}}</script>
 <script>/* Phones: let the scene run behind Safari's status bar and toolbar. Safari only draws page content there once the page is scrolled, so the page gets a runway above and below and sits scrolled to the top of it. */try{if(window.top===window&&matchMedia('(pointer:coarse)').matches)document.documentElement.classList.add('bleed')}catch(e){}</script>
 </head>
 <body>
 <canvas id="c" aria-label="3D view of the selected bike. Drag to turn, scroll to zoom, click a part."></canvas>
+<div id="fx" aria-hidden="true"></div>
 <div id="pins"></div>
 <header class="top">
   <div class="tl-l"><nav class="bikes" id="bikes" aria-label="Bikes"></nav></div>
@@ -203,6 +208,10 @@ import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
 import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
 import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
+import {GTAOPass} from 'three/addons/postprocessing/GTAOPass.js';
+import {EXRLoader} from 'three/addons/loaders/EXRLoader.js';
+import {HorizontalBlurShader} from 'three/addons/shaders/HorizontalBlurShader.js';
+import {VerticalBlurShader} from 'three/addons/shaders/VerticalBlurShader.js';
 {
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -581,16 +590,128 @@ addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(selPart)choose(selC
 /* ---------- 3D ---------- */
 const canvas=$('#c');
 const R=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});
-R.setPixelRatio(Math.min(devicePixelRatio,2));R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.05;R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
+R.setPixelRatio(Math.min(devicePixelRatio,2));R.toneMapping=THREE.NeutralToneMapping;R.toneMappingExposure=1;R.setClearColor(0x000000,0);R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
 const scene=new THREE.Scene();scene.environment=new THREE.PMREMGenerator(R).fromScene(new RoomEnvironment(),.04).texture;scene.environmentIntensity=.8;
 const cam=new THREE.PerspectiveCamera(32,1,.05,50);cam.position.set(.6,.9,3.4);
 const ctl=new OrbitControls(cam,canvas);ctl.target.set(0,.5,0);ctl.enableDamping=true;ctl.dampingFactor=.08;ctl.minDistance=.45;ctl.maxDistance=16;ctl.maxPolarAngle=Math.PI*.52;ctl.autoRotate=true;ctl.autoRotateSpeed=.6;ctl.enablePan=false;
-const composer=new EffectComposer(R);composer.addPass(new RenderPass(scene,cam));
-const bloom=new UnrealBloomPass(new THREE.Vector2(256,256),.5,.35,.95);composer.addPass(bloom);composer.addPass(new OutputPass());
+const DESKTOP=matchMedia('(pointer:fine)').matches&&!/iPhone|iPad|Android/i.test(navigator.userAgent);
+// Everything renders through the composer onto a transparent canvas: the page draws the background, so it always matches Safari's bars.
+const composer=new EffectComposer(R,new THREE.WebGLRenderTarget(1,1,{type:THREE.HalfFloatType,samples:DESKTOP?4:2}));composer.addPass(new RenderPass(scene,cam));
+/* ambient occlusion (desktop): darkens the creases where parts meet */
+const ao=DESKTOP?new GTAOPass(scene,cam,1,1):null;
+if(ao){ao.blendIntensity=.8;ao.updateGtaoMaterial({radius:.12,distanceExponent:1.5,thickness:.5,scale:1,samples:12});ao.updatePdMaterial({lumaPhi:10,depthPhi:2,normalPhi:3,radius:5,rings:2,samples:16});
+ // keep faded parts, floors and the contact shadow out of the AO depth pass, or they'd shade whatever is behind them
+ const hid=[],ov=ao.overrideVisibility.bind(ao),rv=ao.restoreVisibility.bind(ao);
+ ao.overrideVisibility=()=>{ov();scene.traverse(o=>{if(o.isMesh&&o.visible&&o.material&&o.material.transparent){o.visible=false;hid.push(o)}})};
+ ao.restoreVisibility=()=>{rv();while(hid.length)hid.pop().visible=true};composer.addPass(ao)}
+const bloom=new UnrealBloomPass(new THREE.Vector2(256,256),.5,.35,.95);bloom.enabled=false;composer.addPass(bloom);composer.addPass(new OutputPass());
 const key=new THREE.DirectionalLight(0xffffff,2.2);key.position.set(1.5,3.5,2.2);key.castShadow=true;key.shadow.mapSize.set(2048,2048);Object.assign(key.shadow.camera,{left:-2.8,right:2.8,top:2.2,bottom:-2.2,near:.5,far:8});key.shadow.radius=6;key.shadow.bias=-.0004;scene.add(key);
 const rim=new THREE.DirectionalLight(0xfff1e6,1.6);rim.position.set(-2.5,1.6,-2);scene.add(rim);
 const hemi=new THREE.HemisphereLight(0xffffff,0x444444,.6);scene.add(hemi);
 const floor=new THREE.Mesh(new THREE.CircleGeometry(3,64),new THREE.ShadowMaterial({opacity:.22}));floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
+
+/* ---------- realism: HDRI light, contact shadows, floor reflection, surface detail ---------- */
+/* HDRIs (Poly Haven, CC0, 512x256): a photo studio by day, a concrete garage at night. Used for lighting and reflections only; the page draws the background. */
+const exr=new EXRLoader(),pmrem=new THREE.PMREMGenerator(R),ENVS={},ENVRAW={},ENVROT={studio:-.9,warehouse:2.2};
+function envTex(n){return ENVS[n]??=fetch('env/'+n+'.json').then(r=>r.json()).then(async j=>{const b=Uint8Array.from(atob(j.exr),c=>c.charCodeAt(0)),u=URL.createObjectURL(new Blob([b]));
+ const t=await exr.loadAsync(u);URL.revokeObjectURL(u);t.mapping=THREE.EquirectangularReflectionMapping;ENVRAW[n]=t;return pmrem.fromEquirectangular(t).texture})}
+let envName=null;
+function applyEnv(){const n=dark?'warehouse':'studio';envName=n;envTex(n).then(tex=>{if(envName!==n)return;scene.environment=tex;scene.environmentRotation.set(0,ENVROT[n],0);ptDirty()}).catch(e=>console.warn('env',e))}
+
+/* contact shadows: a depth render looking up from the floor, blurred, re-baked only when the bikes move */
+const CSW=4.4,CSD=2.8,csRT=new THREE.WebGLRenderTarget(512,512),csRT2=new THREE.WebGLRenderTarget(512,512);csRT.texture.generateMipmaps=csRT2.texture.generateMipmaps=false;
+const csPlane=new THREE.Mesh(new THREE.PlaneGeometry(CSW,CSD).rotateX(Math.PI/2),new THREE.MeshBasicMaterial({map:csRT.texture,transparent:true,opacity:.6,depthWrite:false}));
+csPlane.position.y=.0015;csPlane.scale.y=-1;csPlane.renderOrder=1;scene.add(csPlane);
+const csBlurPlane=new THREE.Mesh(new THREE.PlaneGeometry(CSW,CSD).rotateX(Math.PI/2));csBlurPlane.visible=false;scene.add(csBlurPlane);
+const csCam=new THREE.OrthographicCamera(-CSW/2,CSW/2,CSD/2,-CSD/2,0,.55);csCam.rotation.x=Math.PI/2;scene.add(csCam);
+const csDepth=new THREE.MeshDepthMaterial();csDepth.depthTest=csDepth.depthWrite=false;
+csDepth.onBeforeCompile=sh=>{sh.fragmentShader=sh.fragmentShader.replace('gl_FragColor = vec4( vec3( 1.0 - fragCoordZ ), opacity );','gl_FragColor = vec4( vec3( 0.0 ), pow( 1.0 - fragCoordZ, 1.6 ) * 1.4 );')};
+const csH=new THREE.ShaderMaterial(HorizontalBlurShader),csV=new THREE.ShaderMaterial(VerticalBlurShader);csH.depthTest=csV.depthTest=false;
+function csBlur(a){csBlurPlane.visible=true;csBlurPlane.material=csH;csH.uniforms.tDiffuse.value=csRT.texture;csH.uniforms.h.value=a/256;R.setRenderTarget(csRT2);R.render(csBlurPlane,csCam);
+ csBlurPlane.material=csV;csV.uniforms.tDiffuse.value=csRT2.texture;csV.uniforms.v.value=a/256;R.setRenderTarget(csRT);R.render(csBlurPlane,csCam);csBlurPlane.visible=false}
+let csSig='';
+function bakeCS(){let s='';for(const k in models){const g=models[k].grp;if(g.visible)s+=k+g.position.x.toFixed(3)+','+g.position.z.toFixed(3)+'|'}if(s===csSig)return;csSig=s;
+ const hide=[floor,darkFloor,csPlane],vis=hide.map(o=>o.visible),au=R.shadowMap.autoUpdate,ca=R.getClearAlpha();hide.forEach(o=>o.visible=false);
+ R.shadowMap.autoUpdate=false;scene.overrideMaterial=csDepth;R.setClearAlpha(0);R.setRenderTarget(csRT);R.clear();R.render(scene,csCam);scene.overrideMaterial=null;
+ csBlur(1.6);csBlur(.6);R.setRenderTarget(null);R.setClearAlpha(ca);R.shadowMap.autoUpdate=au;hide.forEach((o,i)=>o.visible=vis[i])}
+
+/* dark mode floor: a soft, blurred mirror of the bike (desktop), drawn into the floor material */
+const REFL=DESKTOP,reflRT=new THREE.WebGLRenderTarget(1,1,{type:THREE.HalfFloatType});reflRT.texture.generateMipmaps=true;reflRT.texture.minFilter=THREE.LinearMipmapLinearFilter;
+const mirror=new THREE.PerspectiveCamera(),reflM=new THREE.Matrix4(),reflU={tRefl:{value:reflRT.texture},reflMat:{value:reflM},reflK:{value:0}};
+const _rot=new THREE.Matrix4(),_look=new THREE.Vector3();
+function renderRefl(){const on=REFL&&dark;reflU.reflK.value=on?.13:0;if(!on)return;
+ mirror.copy(cam);_rot.extractRotation(cam.matrixWorld);_look.set(0,0,-1).applyMatrix4(_rot).add(cam.position);
+ mirror.position.set(cam.position.x,-cam.position.y,cam.position.z);mirror.up.set(0,1,0).applyMatrix4(_rot);mirror.up.y*=-1;mirror.lookAt(_look.x,-_look.y,_look.z);
+ mirror.projectionMatrix.copy(cam.projectionMatrix);mirror.projectionMatrixInverse.copy(cam.projectionMatrixInverse);mirror.updateMatrixWorld();
+ reflM.set(.5,0,0,.5,0,.5,0,.5,0,0,.5,.5,0,0,0,1).multiply(mirror.projectionMatrix).multiply(mirror.matrixWorldInverse);
+ const hide=[floor,darkFloor,csPlane],vis=hide.map(o=>o.visible),au=R.shadowMap.autoUpdate;hide.forEach(o=>o.visible=false);R.shadowMap.autoUpdate=false;
+ R.setRenderTarget(reflRT);R.clear();R.render(scene,mirror);R.setRenderTarget(null);R.shadowMap.autoUpdate=au;hide.forEach((o,i)=>o.visible=vis[i])}
+
+/* surface detail: tiny procedural normal maps (nothing to download), on UVs generated from each part's own geometry */
+function nrmTex(size,h,k){const H=new Float32Array(size*size);for(let y=0;y<size;y++)for(let x=0;x<size;x++)H[y*size+x]=h(x/size,y/size);
+ const d=new Uint8Array(size*size*4),g=(i,j)=>H[((j+size)%size)*size+((i+size)%size)];
+ for(let y=0;y<size;y++)for(let x=0;x<size;x++){const dx=(g(x+1,y)-g(x-1,y))*k,dy=(g(x,y+1)-g(x,y-1))*k,l=Math.hypot(dx,dy,1),i=(y*size+x)*4;
+  d[i]=(-dx/l*.5+.5)*255;d[i+1]=(-dy/l*.5+.5)*255;d[i+2]=(1/l*.5+.5)*255;d[i+3]=255}
+ const t=new THREE.DataTexture(d,size,size);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;
+ t.anisotropy=R.capabilities.getMaxAnisotropy();t.channel=1;t.needsUpdate=true;return t}
+const hash=(x,y)=>{const s=Math.sin(x*127.1+y*311.7)*43758.5453;return s-Math.floor(s)};
+const vnoise=(x,y,p)=>{const i=Math.floor(x),j=Math.floor(y),fx=x-i,fy=y-j,w=a=>((a%p)+p)%p,u=fx*fx*(3-2*fx),v=fy*fy*(3-2*fy);
+ return (hash(w(i),w(j))*(1-u)+hash(w(i+1),w(j))*u)*(1-v)+(hash(w(i),w(j+1))*(1-u)+hash(w(i+1),w(j+1))*u)*v};
+const DETAIL={
+ carbon:()=>nrmTex(256,(u,v)=>{const T=8,X=u*T,Y=v*T,i=Math.floor(X),j=Math.floor(Y),fx=X-i,fy=Y-j,warp=(((i+j)%4)+4)%4<2;   // 2x2 twill
+  return warp?Math.sqrt(Math.sin(Math.PI*fx))+.04*Math.sin(fx*Math.PI*14):Math.sqrt(Math.sin(Math.PI*fy))+.04*Math.sin(fy*Math.PI*14)},2.2),
+ turned:()=>nrmTex(256,(u,v)=>{let h=0;for(let k=1;k<5;k++)h+=Math.sin(u*Math.PI*2*(18*k)+hash(k,3)*6)/k;return h*.5+vnoise(u*64,v*4,64)*.4},1.6),
+ grain:()=>nrmTex(256,(u,v)=>vnoise(u*48,v*48,48)*.7+vnoise(u*128,v*128,128)*.3,3)};
+const DET={};const detail=k=>DET[k]??=DETAIL[k]();
+function genUV(o,mode,perM){const g=o.geometry,P=g.attributes.position,N=g.attributes.normal;if(!P)return false;
+ g.computeBoundingBox();const bb=g.boundingBox,c=bb.getCenter(new THREE.Vector3()),sz=bb.getSize(new THREE.Vector3()),s=perM*o.matrixWorld.getMaxScaleOnAxis();
+ const ax=sz.x<=sz.y&&sz.x<=sz.z?0:sz.y<=sz.z?1:2,uv=new Float32Array(P.count*2),v=new THREE.Vector3(),n=new THREE.Vector3();
+ for(let i=0;i<P.count;i++){v.fromBufferAttribute(P,i);
+  if(mode==='polar'){const a=[v.x-c.x,v.y-c.y,v.z-c.z];a.splice(ax,1);uv[i*2]=Math.hypot(a[0],a[1])*s;uv[i*2+1]=.5}
+  else{if(N)n.fromBufferAttribute(N,i);else n.set(0,0,1);const X=Math.abs(n.x),Y=Math.abs(n.y),Z=Math.abs(n.z);
+   if(X>=Y&&X>=Z){uv[i*2]=v.z*s;uv[i*2+1]=v.y*s}else if(Y>=Z){uv[i*2]=v.x*s;uv[i*2+1]=v.z*s}else{uv[i*2]=v.x*s;uv[i*2+1]=v.y*s}}}
+ g.setAttribute('uv1',new THREE.BufferAttribute(uv,2));return true}
+function detailize(root){root.traverse(o=>{if(!o.isMesh||!o.material||o.material.normalMap)return;const n=o.name||'';let k=null,perM=1,ns=.3;
+ if(/pace_cp0048_core_basebar|seatpost_sp0093/i.test(n)){k='carbon';perM=1/.03;ns=.18}                 // raw carbon bar and seatpost: twill under the clearcoat
+ else if(/rotor/i.test(n)&&!/spider|bolt|screw/i.test(n)){k='turned';perM=1/.02;ns=.35}                 // brake rotors: fine turned rings
+ else if(/^(front|rear)_tyre$/i.test(n)){k='grain';perM=1/.03;ns=.3;const m=o.material;m.metalnessMap=m.roughnessMap=null;m.metalness=0;m.roughness=.82} // slick road tyres: matte rubber with a fine grain
+ if(!k||!genUV(o,k==='turned'?'polar':'box',perM))return;o.material.normalMap=detail(k);o.material.normalScale.set(ns,ns);o.material.needsUpdate=true})}
+
+/* film grain for the lens overlay: a small noise tile made once, no download */
+{const c=document.createElement('canvas');c.width=c.height=180;const x=c.getContext('2d'),im=x.createImageData(180,180);
+ for(let i=0;i<im.data.length;i+=4){const v=128+(Math.random()-.5)*90;im.data[i]=im.data[i+1]=im.data[i+2]=v;im.data[i+3]=255}
+ x.putImageData(im,0,0);document.documentElement.style.setProperty('--grain','url('+c.toDataURL()+')')}
+
+/* ray-traced still (desktop, light mode): once the view has rested for a moment, three-gpu-pathtracer refines it into a
+   path-traced frame and fades it in over the live render. Any movement or selection drops straight back to the live render. */
+const PT={on:DESKTOP&&!/[?&]nopt\b/.test(location.search),lib:null,loading:null,pt:null,sig:'',lsig:'',scene:null,still:0,camM:new THREE.Matrix4(),projM:new THREE.Matrix4(),failed:false,drew:false};
+function ptDirty(){PT.still=performance.now();if(PT.pt&&PT.pt.camera===cam)PT.pt.updateCamera()}
+function ptReady(){return PT.on&&!PT.failed&&!dark&&!selCat&&!selPart&&!keyOn&&!waiting&&!tweens.size&&envName==='studio'&&!!ENVRAW.studio&&Object.values(models).some(m=>m.grp.visible)}
+function ptBuild(){const pt=PT.pt,S=PT.scene,vis=Object.keys(models).filter(k=>models[k].grp.visible),sig=vis.join(','),lsig=[scene.environmentIntensity,key.intensity,rim.intensity].join();
+ if(sig===PT.sig&&lsig===PT.lsig)return;
+ S.environment=ENVRAW.studio;S.environmentIntensity=scene.environmentIntensity;S.environmentRotation.copy(scene.environmentRotation);
+ for(const l of S.children){const s=l.userData.src;l.intensity=s.intensity;l.color.copy(s.color);l.position.copy(s.position)}S.updateMatrixWorld(true);
+ if(sig!==PT.sig){
+  // the procedural detail maps sit on a second UV set the path tracer doesn't read: leave them out of its copy
+  const stripped=[];for(const k of vis)models[k].root.traverse(o=>{if(o.isMesh&&o.material.normalMap&&o.material.normalMap.channel===1){stripped.push([o.material,o.material.normalMap]);o.material.normalMap=null}});
+  try{pt._generator.setObjects(vis.map(k=>models[k].grp));pt._updateFromResults(S,cam,pt._generator.generate())}finally{for(const [m,t] of stripped)m.normalMap=t}}
+ else{pt.updateLights();pt.updateEnvironment()}
+ PT.sig=sig;PT.lsig=lsig}
+// the turntable settles after a while without input, so the still has a chance to develop; any input starts it again
+let lastInput=performance.now();
+for(const ev of ['pointerdown','wheel'])canvas.addEventListener(ev,()=>{lastInput=performance.now();if(PT.rest){PT.rest=false;ctl.autoRotate=true;ctl.autoRotateSpeed=.6}},{passive:true});
+const near=(a,b)=>{for(let i=0;i<16;i++)if(Math.abs(a.elements[i]-b.elements[i])>1e-5)return false;return true};
+function ptFrame(){if(!PT.on||PT.failed)return false;PT.drew=false;
+ if(!dark&&ctl.autoRotate&&!selCat&&!selPart&&performance.now()-lastInput>7000){ctl.autoRotateSpeed*=.97;if(ctl.autoRotateSpeed<.02){ctl.autoRotate=false;ctl.autoRotateSpeed=.6;PT.rest=true}}
+ if(!near(PT.camM,cam.matrixWorld)||!near(PT.projM,cam.projectionMatrix)){PT.camM.copy(cam.matrixWorld);PT.projM.copy(cam.projectionMatrix);ptDirty()}
+ if(!ptReady()||performance.now()-PT.still<1200)return false;
+ if(!PT.lib){PT.loading??=import('three-gpu-pathtracer').then(m=>{PT.lib=m}).catch(e=>{PT.failed=true;console.warn('path tracer',e)});return false}
+ try{if(!PT.pt){const pt=PT.pt=new PT.lib.WebGLPathTracer(R);pt.tiles.set(3,3);pt.minSamples=3;pt.fadeDuration=900;pt.renderDelay=0;pt.bounces=5;pt.filterGlossyFactor=.5;
+   pt.rasterizeSceneCallback=()=>{renderRefl();composer.render();PT.drew=true};
+   pt.renderToCanvasCallback=(t,r,quad)=>{if(!PT.drew){renderRefl();composer.render()}quad.material.blending=THREE.NormalBlending;const ac=r.autoClear;r.autoClear=false;quad.render(r);r.autoClear=ac};
+   const S=PT.scene=new THREE.Scene();for(const src of [key,rim]){const l=new THREE.DirectionalLight();l.userData.src=src;S.add(l)}}
+  ptBuild();PT.pt.pausePathTracing=PT.pt.samples>=300;PT.pt.renderSample();return true}
+ catch(e){PT.failed=true;console.warn('path tracer off',e);return false}}
 
 
 const models={},loading={};
@@ -630,7 +751,7 @@ function build(id,root){const B=BIKES[id];const box=new THREE.Box3().setFromObje
   let pos;if(d.ring){const a=d.ang??.75,r=sz.y/2*d.ring;pos=new THREE.Vector3(ctr.x+Math.cos(a)*r,ctr.y+Math.sin(a)*r,bb.max.z)}
   else{const f=d.f||[.5,.5,.5];pos=new THREE.Vector3(bb.min.x+sz.x*f[0],bb.min.y+sz.y*f[1],bb.min.z+sz.z*f[2])}
   const cb=new THREE.Box3();cat.parts.forEach(p=>{if(parts[p.id].box)cb.union(parts[p.id].box)});pins[cat.id]={pos,box:cb.isEmpty()?bb:cb}}
- const lamps=addLamps(root,grp);
+ const lamps=addLamps(root,grp);detailize(root);
  lastLit=-1;
  grp.visible=false;scene.add(grp);return models[id]={grp,root,parts,pins,lamps}}
 
@@ -711,13 +832,13 @@ function frame(){const w=canvas.clientWidth,H=canvas.clientHeight,top=-canvas.ge
 let lockY=null;
 function settle(){const bt=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--bt'))||0;lockY=bt||null;if(bt&&Math.abs(scrollY-bt)>.5)scrollTo(0,bt)}
 addEventListener('scroll',()=>{if(lockY!=null&&Math.abs(scrollY-lockY)>.5)scrollTo(0,lockY)},{passive:true});
-function size(){settle();const{w,H,top,lim}=frame();R.setSize(w,H,false);composer.setPixelRatio(R.getPixelRatio());composer.setSize(w,H);
+function size(){settle();const{w,H,top,lim}=frame();R.setSize(w,H,false);composer.setPixelRatio(R.getPixelRatio());composer.setSize(w,H);if(REFL){const pr=R.getPixelRatio();reflRT.setSize(Math.max(1,w*pr/2|0),Math.max(1,H*pr/2|0))}ptDirty();
  cam.aspect=w/H;cam.setViewOffset(w,H,0,H/2-(top+lim/2),w,H)}
 const fitD=()=>{const t=Math.tan(THREE.MathUtils.degToRad(cam.fov/2)),{w,H,lim}=frame();
  return Math.max(3.2,1.08*H/(t*w),.72*H/(t*Math.max(lim-70,.3*innerHeight)))};
 addEventListener('resize',size);addEventListener('pageshow',size);if(window.ResizeObserver)new ResizeObserver(()=>size()).observe(canvas);size();
 const clock=new THREE.Clock();let lastLit=-1;
-R.setAnimationLoop(now=>{for(const t of [...tweens])t.step(performance.now());if(lit.v!==lastLit){lastLit=lit.v;applyLit()}const dt=clock.getDelta();ctl.update();if(dark)composer.render();else R.render(scene,cam);placePins()});
+R.setAnimationLoop(now=>{for(const t of [...tweens])t.step(performance.now());if(lit.v!==lastLit){lastLit=lit.v;applyLit()}const dt=clock.getDelta();ctl.update();bakeCS();if(!ptFrame()){renderRefl();composer.render()}placePins()});
 
 
 /* ---------- theme + bike lights ---------- */
@@ -745,14 +866,16 @@ function dotBg(){const pr=R.getPixelRatio(),w=Math.round(canvas.clientWidth*pr),
  x.fillStyle='rgba(255,255,255,.2)';const g=120*pr,cx=w/2,cy=h/2;
  for(let X=cx-Math.ceil(cx/g)*g;X<w;X+=g)for(let Y=cy-Math.ceil(cy/g)*g;Y<h;Y+=g){x.beginPath();x.arc(X,Y,1.2*pr,0,7);x.fill()}
  dotTex&&dotTex.dispose();dotTex=new THREE.CanvasTexture(c);dotTex.colorSpace=THREE.SRGBColorSpace;return dotTex}
-addEventListener('resize',()=>{if(dark)scene.background=dotBg()});
 const darkFloor=new THREE.Mesh(new THREE.CircleGeometry(4,96),new THREE.MeshStandardMaterial({color:0x1a1a1a,roughness:.9,metalness:0,transparent:true,alphaMap:(()=>{const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d'),g=x.createRadialGradient(128,128,20,128,128,128);g.addColorStop(0,'#fff');g.addColorStop(.55,'#888');g.addColorStop(1,'#000');x.fillStyle=g;x.fillRect(0,0,256,256);return new THREE.CanvasTexture(c)})()}));
 darkFloor.rotation.x=-Math.PI/2;darkFloor.position.y=-.001;darkFloor.receiveShadow=true;darkFloor.visible=false;scene.add(darkFloor);
+darkFloor.material.onBeforeCompile=sh=>{Object.assign(sh.uniforms,reflU);
+ sh.vertexShader='uniform mat4 reflMat;\nvarying vec4 vRefl;\n'+sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\n vRefl=reflMat*modelMatrix*vec4(transformed,1.0);');
+ sh.fragmentShader='uniform sampler2D tRefl;\nuniform float reflK;\nvarying vec4 vRefl;\n'+sh.fragmentShader.replace('#include <opaque_fragment>','outgoingLight+=texture(tRefl,vRefl.xy/vRefl.w,3.5).rgb*reflK;\n#include <opaque_fragment>')};
 function setTheme(d,user){dark=d;const r=document.documentElement;
  if(user){chosen=true;try{localStorage.setItem('garage-theme',d?'dark':'light')}catch(e){}}
  r.classList.toggle('dk',d);$('#mode').setAttribute('aria-label',d?'Switch to light mode':'Switch to dark mode');
- tween(key,{intensity:d?.75:2.2},700);tween(rim,{intensity:d?.9:1.6},700);tween(hemi,{intensity:d?.12:.6},700);tween(scene,{environmentIntensity:d?.28:.8},700);
- rim.color.setHex(d?0xb8c8ff:0xfff1e6);scene.background=d?dotBg():null;darkFloor.visible=d;floor.visible=!d;tween(lit,{v:d?1:0},d?900:400)}
+ tween(key,{intensity:d?1:1.5},700);tween(rim,{intensity:d?1:.8},700);tween(hemi,{intensity:d?.08:.18},700);tween(scene,{environmentIntensity:d?.5:1},700);
+ rim.color.setHex(d?0xdde3ff:0xfff1e6);scene.background=null;bloom.enabled=d;darkFloor.visible=d;floor.visible=!d;csPlane.material.opacity=d?.9:.6;applyEnv();ptDirty();tween(lit,{v:d?1:0},d?900:400)}
 let chosen=false,saved=null;try{saved=localStorage.getItem('garage-theme')}catch(e){}if(saved)chosen=true;
 const isDark=()=>{if(chosen)return dark;const t=document.documentElement.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches};
 $('#mode').addEventListener('click',()=>setTheme(!dark,true));
