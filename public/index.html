@@ -7,7 +7,6 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Garage">
-<meta name="theme-color" content="#0d0d0d">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
@@ -31,9 +30,9 @@ LAYOUT: thin top bar; centred stage; four bottom blocks (a scroller on phones); 
  --serif:Newsreader,Georgia,serif;--mono:'Space Mono',ui-monospace,monospace;--dm:Doto,'Space Mono',monospace;--sans:Archivo,system-ui,sans-serif;--dock:190px}
 :root.dk{color-scheme:dark;--bg:#0d0d0d;--ink:#f2f2f2;--mute:#8b8b8b;--card:rgba(27,27,27,.95);--card2:#232323;--line:rgba(255,255,255,.08);--chip:rgba(255,255,255,.06);--acc:#ffc21a;--bad:#ff3b3b;--dot:rgba(255,255,255,.2)}
 *{box-sizing:border-box;min-width:0}
-html,body{height:100%}
+html,body{height:100%;height:100lvh}
 body{margin:0;-webkit-tap-highlight-color:transparent;overscroll-behavior:none;background:var(--bg) radial-gradient(circle,var(--dot) 1.1px,transparent 1.7px) center/120px 120px;color:var(--ink);font:15px/1.5 var(--sans);overflow:hidden}
-#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#c{position:absolute;top:0;left:0;width:100%;height:100vh;height:100lvh;display:block;touch-action:none}
 button,input{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:2px solid var(--bad);outline-offset:2px}
@@ -41,7 +40,7 @@ button{cursor:pointer}
 .dm{font-family:var(--dm);font-weight:800;line-height:.9;letter-spacing:.02em;font-variant-numeric:tabular-nums}
 
 /* top bar */
-.top{position:fixed;inset:calc(env(safe-area-inset-top) + 14px) max(16px,2vw,env(safe-area-inset-right)) auto max(16px,2vw,env(safe-area-inset-left));z-index:5;display:flex;align-items:center;justify-content:space-between;gap:12px;pointer-events:none}
+.top{position:absolute;inset:calc(env(safe-area-inset-top) + 14px) max(16px,2vw,env(safe-area-inset-right)) auto max(16px,2vw,env(safe-area-inset-left));z-index:5;display:flex;align-items:center;justify-content:space-between;gap:12px;pointer-events:none}
 .top>*{pointer-events:auto}
 .tl-l,.tl-r{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
 h1{margin:0;font:400 27px/1 var(--serif);letter-spacing:-.01em}
@@ -57,12 +56,12 @@ h1{margin:0;font:400 27px/1 var(--serif);letter-spacing:-.01em}
 .af{display:grid;gap:8px;margin-top:10px}.af input{width:100%;font-size:16px;padding:9px 12px;border:0;border-radius:10px;background:var(--chip)}
 .af .row{margin-top:2px}.amsg{font-size:12.5px;color:var(--mute);margin:8px 0 0;line-height:1.45}.amsg.bad{color:var(--bad)}
 .mode .sun{display:none}:root.dk .mode .sun{display:block}:root.dk .mode .moon{display:none}
-.legend{position:fixed;left:50%;transform:translateX(-50%);top:58px;z-index:5;display:flex;flex-wrap:wrap;justify-content:center;gap:4px;width:min(760px,calc(100vw - 32px))}
+.legend{position:absolute;left:50%;transform:translateX(-50%);top:58px;z-index:5;display:flex;flex-wrap:wrap;justify-content:center;gap:4px;width:min(760px,calc(100vw - 32px))}
 .lg{display:flex;align-items:center;gap:6px;min-height:26px;padding:2px 10px 2px 8px;border:0;border-radius:999px;background:var(--card);font:10.5px var(--mono);letter-spacing:.05em;text-transform:uppercase;color:var(--ink);white-space:nowrap;animation:in .3s both}
 .lg i{width:7px;height:7px;border-radius:50%}.lg.on{box-shadow:inset 0 0 0 1px var(--ink)}
 
 /* pins */
-#pins{position:fixed;inset:0;pointer-events:none;z-index:3}
+#pins{position:absolute;top:0;left:0;width:100%;height:100vh;height:100lvh;overflow:hidden;pointer-events:none;z-index:3}
 .pin{position:absolute;left:0;top:0;display:flex;align-items:center;gap:6px;padding:0;border:0;background:none;transform:translate(-14px,-14px);opacity:0;pointer-events:none;transition:opacity .25s}
 .pin.near{pointer-events:auto}
 .pin i{position:relative;width:28px;height:28px;display:grid;place-items:center;border-radius:50%}
@@ -152,7 +151,7 @@ dd input{text-align:right}
 .buy a{display:inline-flex;align-items:center;gap:5px;min-height:28px;padding:3px 11px;border-radius:999px;background:var(--ink);color:var(--bg);font:10.5px var(--mono);letter-spacing:.05em;text-transform:uppercase;text-decoration:none;white-space:nowrap}
 .buy a:hover{opacity:.85}.buy a span{opacity:.7}
 .empty{color:var(--mute);font-size:13px;margin:6px 0}
-.note{position:fixed;left:50%;transform:translateX(-50%);top:26px;z-index:4;font:10.5px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--mute);opacity:.7;white-space:nowrap}
+.note{position:absolute;left:50%;transform:translateX(-50%);top:26px;z-index:4;font:10.5px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--mute);opacity:.7;white-space:nowrap}
 #load{position:fixed;left:50%;top:45%;transform:translate(-50%,-50%);z-index:4;text-align:center;font:11px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--mute);transition:opacity .4s}
 #load .bar{width:180px;margin:10px auto 6px}
 #dock.ov{grid-template-columns:repeat(2,minmax(0,1fr));width:min(820px,calc(100vw - 32px))}
@@ -678,7 +677,7 @@ let mx=-1e4,my=-1e4;const coarse=matchMedia('(pointer: coarse)').matches;
 addEventListener('pointermove',e=>{if(e.pointerType==='mouse'){mx=e.clientX;my=e.clientY}});
 document.addEventListener('pointerleave',()=>{mx=my=-1e4});
 const v=new THREE.Vector3();
-function placePins(){if(!shown||overview)return;const w=innerWidth,h=innerHeight;
+function placePins(){if(!shown||overview)return;const w=canvas.clientWidth,h=canvas.clientHeight;
  for(const id in pinEls){v.copy(shown.pins[id].pos).add(shown.grp.position).project(cam);const el=pinEls[id];
   if(v.z>1){el.style.visibility='hidden';continue}el.style.visibility='';const px=(v.x+1)/2*w,py=(1-v.y)/2*h;el.style.left=px.toFixed(1)+'px';el.style.top=py.toFixed(1)+'px';
   let o;if(id===selCat)o=1;else if(selCat)o=0;else if(coarse||keyOn)o=.85;else{const d=Math.hypot(px-mx,py-my);o=Math.max(0,Math.min(1,1-(d-60)/110))}
@@ -688,16 +687,18 @@ function placePins(){if(!shown||overview)return;const w=innerWidth,h=innerHeight
 const ray=new THREE.Raycaster(),ndc=new THREE.Vector2();let down=null;
 canvas.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY];ctl.autoRotate=false});
 canvas.addEventListener('pointerup',e=>{if(!down||(!shown&&!overview))return;const moved=Math.hypot(e.clientX-down[0],e.clientY-down[1]);down=null;if(moved>5){if(!selCat)setTimeout(()=>{if(!selCat)ctl.autoRotate=true},2500);return}
- ndc.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);ray.setFromCamera(ndc,cam);
+ {const cr=canvas.getBoundingClientRect();ndc.set((e.clientX-cr.left)/cr.width*2-1,-((e.clientY-cr.top)/cr.height)*2+1)}ray.setFromCamera(ndc,cam);
  if(overview){let best=null;for(const k in models){const m=models[k];if(!m.grp.visible)continue;const h=ray.intersectObject(m.root,true)[0];if(h&&(!best||h.distance<best.d))best={k,d:h.distance}}if(best)enterBike(best.k);else ctl.autoRotate=true;return}
  const hits=ray.intersectObject(shown.root,true).filter(h=>h.object.material.opacity>.5);
  const hit=hits.find(h=>h.object.userData.part);if(hit){const pid=hit.object.userData.part;choose(B_().catOf[pid],pid)}else if(selPart)choose(selCat,null);else if(selCat)choose(null,null);else ctl.autoRotate=true});
 
-function size(){const w=innerWidth,h=innerHeight,ph=w<=700;R.setSize(w,h,false);composer.setPixelRatio(R.getPixelRatio());composer.setSize(w,h);const P=0,V=(($('#dock')&&$('#dock').offsetHeight)||0)+26;
+// Space kept clear under the bike: from the top of the dock to the bottom of the canvas, which runs behind Safari's toolbars.
+function reserve(h){const d=$('#dock');if(!d||!d.offsetHeight)return 26;return Math.max(26,h-d.getBoundingClientRect().top+10)}
+function size(){const w=canvas.clientWidth,h=canvas.clientHeight,ph=w<=700;R.setSize(w,h,false);composer.setPixelRatio(R.getPixelRatio());composer.setSize(w,h);const P=0,V=reserve(h);
  cam.aspect=(w+P)/(h+V);cam.setViewOffset(w+P,h+V,P,V,w,h)}
-const fitD=()=>{const t=Math.tan(THREE.MathUtils.degToRad(cam.fov/2)),h=innerHeight,V=((($('#dock')&&$('#dock').offsetHeight)||0)+26);
+const fitD=()=>{const t=Math.tan(THREE.MathUtils.degToRad(cam.fov/2)),h=canvas.clientHeight,V=reserve(h);
  const usable=Math.max(.3,(h-V-70)/h);return Math.max(3.2,1.08/(t*cam.aspect),.72/(t*usable*h/(h+V)))};
-addEventListener('resize',size);size();
+addEventListener('resize',size);if(window.ResizeObserver)new ResizeObserver(()=>size()).observe(canvas);size();
 const clock=new THREE.Clock();let lastLit=-1;
 R.setAnimationLoop(now=>{for(const t of [...tweens])t.step(performance.now());if(lit.v!==lastLit){lastLit=lit.v;applyLit()}const dt=clock.getDelta();ctl.update();if(dark)composer.render();else R.render(scene,cam);placePins()});
 
@@ -721,7 +722,7 @@ function applyLit(){const v=lit.v;
  for(const id in models){const m=models[id];for(const l of m.lamps){l.o.intensity=l.max*v;if(l.sh){const on=v>.02;if(l.o.castShadow!==on)l.o.castShadow=on}}
   m.root.traverse(o=>{if(o.isMesh&&o.userData.glow)paint(o)})}}
 let dotTex=null;
-function dotBg(){const pr=R.getPixelRatio(),w=Math.round(innerWidth*pr),h=Math.round(innerHeight*pr);
+function dotBg(){const pr=R.getPixelRatio(),w=Math.round(canvas.clientWidth*pr),h=Math.round(canvas.clientHeight*pr);
  const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.fillStyle='#0d0d0d';x.fillRect(0,0,w,h);
  x.fillStyle='rgba(255,255,255,.2)';const g=120*pr,cx=w/2,cy=h/2;
  for(let X=cx-Math.ceil(cx/g)*g;X<w;X+=g)for(let Y=cy-Math.ceil(cy/g)*g;Y<h;Y+=g){x.beginPath();x.arc(X,Y,1.2*pr,0,7);x.fill()}
