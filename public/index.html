@@ -220,13 +220,14 @@ const P=(id,name,note,at)=>({id,name,note:note||'',at:at===undefined?undefined:a
 const BIKES={
  canyon:{name:'Canyon Endurace',sub:'CF SLX 8 Di2 · 2027',file:'models/canyon.json',
   cats:[
-   {id:'frame',name:'Frame & fork',color:0x9aa3ad,pin:{of:'frame',f:[.47,.9,.5]},parts:[P('frame','Frame','Endurace CF SLX, size M'),P('fork','Fork & headset','FK0165 CF disc')]},
+   {id:'frame',name:'Frame & fork',color:0x9aa3ad,pin:{of:'frame',f:[.47,.9,.5]},parts:[P('frame','Frame','Endurace CF SLX, size M, with down tube storage hatch'),P('fork','Fork & headset','FK0165 CF disc')]},
    {id:'train',name:'Drivetrain',color:0xb483ff,pin:{of:'chain'},parts:[P('chain','Chain','Shimano CN-M8100, 116 links'),P('cassette','Cassette','11–34, 12-speed'),P('crank','Crankset','Ultegra 50/34, 165 mm'),P('rd','Rear derailleur','Ultegra Di2'),P('fd','Front derailleur','Ultegra Di2')]},
    {id:'br',name:'Brakes',color:0xff6fa8,pin:{of:'brakes',re:/brake_front_ultegra_flatmount$/i},parts:[P('brakes','Brakes & rotors','Ultegra flat mount, 160 mm rotors')]},
    {id:'wh',name:'Wheels & tyres',color:0x5ad1d9,pin:{of:'tyres',re:/front_tyre/i,ring:.9},parts:[P('wheels','Wheels & hubs','DT Swiss ERC 1600 Dicut, Center Lock'),P('tyres','Tyres','Schwalbe Pro One Evo, 32 mm')]},
-   {id:'ck',name:'Cockpit & contact',color:0xd9b07a,pin:{of:'cockpit',re:/tbar_stem/i},parts:[P('shift','Shifters & Di2','ST-R8170'),P('cockpit','Bar, stem & headset','One-piece bar and stem'),P('saddle','Saddle & seatpost','Fizik Aliante R5, VCLS aero post')]}],
-  match:[['chain',/^chain/i],['cassette',/cassette/i],['crank',/crankset/i],['rd',/^rd_/i],['fd',/^fd_/i],['brakes',/brake|rotor/i],['tyres',/tyre/i],['wheels',/hub|rim|spoke|thruaxle/i],['shift',/lever_st/i],['cockpit',/tbar|drops|barend|headset/i],['saddle',/saddle|seat/i],['fork',/fork/i],['frame',/frame|hatch|bottle/i]],
-  details:[['Model','Endurace CF SLX 8 Di2'],['Year','2027'],['Frame size','M'],['Groupset','Shimano Ultegra Di2 R8170, 12-speed'],['Gearing','50/34 · 11–34'],['Crank length','165 mm'],['Brakes','Hydraulic disc, 160 mm rotors'],['Wheels','DT Swiss ERC 1600 Dicut'],['Tyres','Schwalbe Pro One Evo TLE, 32 mm'],['Saddle','Fizik Aliante R5'],['Serial no.',''],['Bought','']],
+   {id:'ck',name:'Cockpit & contact',color:0xd9b07a,pin:{of:'cockpit',re:/pace_cp0048_core_basebar/i},parts:[P('shift','Shifters & Di2','ST-R8170'),P('cockpit','Bar, stem & headset','CP0048 one-piece bar and stem, Ergospeed Gel tape'),P('saddle','Saddle & seatpost','Fizik Aliante R5, VCLS aero post')]},
+   {id:'acc',name:'Accessories',color:0xa0d468,pin:{of:'computer',re:/garmin_edge_1060_case/i},parts:[P('computer','Bike computer','Garmin Edge 1060 on an out-front mount'),P('light','Front light','Knog Blinder on a GoPro mount under the computer')]}],
+  match:[['light',/knog/i],['computer',/garmin|outfront|gopro|cradle_screw/i],['chain',/^chain/i],['cassette',/cassette/i],['crank',/crankset/i],['rd',/^rd_/i],['fd',/^fd_/i],['brakes',/brake|rotor/i],['tyres',/tyre/i],['wheels',/hub|rim|spoke|thruaxle/i],['shift',/lever_st/i],['cockpit',/basebar|bar_widthbolt|barend|bartape|^stem_|headset/i],['saddle',/saddle|seat/i],['fork',/fork/i],['frame',/frame|hatch|bottle/i]],
+  details:[['Model','Endurace CF SLX 8 Di2'],['Year','2027'],['Frame size','M'],['Groupset','Shimano Ultegra Di2 R8170, 12-speed'],['Gearing','50/34 · 11–34'],['Crank length','165 mm'],['Brakes','Hydraulic disc, 160 mm rotors'],['Wheels','DT Swiss ERC 1600 Dicut'],['Tyres','Schwalbe Pro One Evo TLE, 32 mm'],['Saddle','Fizik Aliante R5'],['Computer','Garmin Edge 1060'],['Front light','Knog Blinder'],['Serial no.',''],['Bought','']],
   odo:4820,
   tasks:[['chain','Clean and lube chain',300,14,240,9],['chain','Check chain wear',1000,0,880,0],['chain','Replace chain',4000,0,3900,0],
    ['cassette','Replace cassette',12000,0,4820,0],['crank','Check crank bolts and ring wear',3000,180,1200,70],
@@ -235,7 +236,8 @@ const BIKES={
    ['tyres','Check pressure and cuts',0,7,0,3],['tyres','Top up sealant',0,90,0,95],['tyres','Replace tyres',5000,0,2900,0],
    ['wheels','True wheels and check spoke tension',3000,0,2100,0],['wheels','Hub service',10000,365,4820,330],
    ['shift','Charge Di2 battery',1000,60,400,25],['cockpit','Replace bar tape',3000,365,2600,200],['cockpit','Check stem and headset bolts',0,180,0,60],
-   ['saddle','Check seatpost torque and height',0,180,0,30],['fork','Headset bearing service',0,365,0,200],['frame','Wash and inspect frame',0,21,0,12]]},
+   ['saddle','Check seatpost torque and height',0,180,0,30],['fork','Headset bearing service',0,365,0,200],['frame','Wash and inspect frame',0,21,0,12],
+   ['light','Charge front light',0,7,0,0],['computer','Charge and update bike computer',0,30,0,0]]},
  cowboy:{name:'Cowboy Cruiser',sub:'E-bike · belt drive',file:'models/cowboy.json',
   cats:[
    {id:'frame',name:'Frame & structure',color:0x9aa3ad,pin:{of:'frame',f:[.55,.85,.5]},parts:[
@@ -308,7 +310,9 @@ const SPARES={
   wheels:{pn:'DT Swiss ERC 1600 Dicut · Center Lock · Canyon thru axles 12×100 / 12×142',links:[CNSP]},
   shift:{pn:'Shimano Ultegra Di2 ST-R8170 · battery BT-DN300 (charged through the rear derailleur)',links:[['Battery · bike-components','https://www.bike-components.de/en/Shimano/Di2-BT-DN300-Battery-for-Internal-Mount-p84425']]},
   cockpit:{pn:'Canyon CP0048 PACE T-Bar · Compact Drops · Canyon Ergospeed Gel tape',links:[CNSP]},
-  saddle:{pn:'Fizik Aliante R5 · Canyon SP0093 VCLS Aero seatpost',links:[['Saddle · canyon.com','https://www.canyon.com/en-gb/fizik-aliante-r5-saddle/9101372.html'],CNSP]}},
+  saddle:{pn:'Fizik Aliante R5 · Canyon SP0093 VCLS Aero seatpost',links:[['Saddle · canyon.com','https://www.canyon.com/en-gb/fizik-aliante-r5-saddle/9101372.html'],CNSP]},
+  computer:{pn:'Garmin Edge 1060 · 010-04598-00 · aero out-front mount with GoPro adapter',links:[['bike-discount','https://www.bike-discount.de/en/garmin-edge-1060-gps-cycle-computer']]},
+  light:{pn:'Knog Blinder front light · Blinder GoPro mount, hung under the computer mount',tip:'Knog makes different GoPro mounts per Blinder range: match it to your light.',links:[['GoPro mount · Knog','https://www.knog.com/products/blinder-gopro-mount'],['GoPro mount · bike24','https://www.bike24.com/p2806169.html']]}},
  cowboy:{
   frame:{pn:'Cowboy Cruiser frame, 6061 aluminium',tip:'Frame-side parts (seat tube back cover, power module screws) are on the spare parts list.',links:[['Frame opening screw','https://cowboy.com/products/frame-opening-screw-c4'],CBLIST]},
   fork:{pn:'Fork (Cruiser, version depends on bike colour)',tip:CBAPP,links:[CBLIST]},
@@ -370,7 +374,7 @@ const SPARES={
 const IDS=Object.keys(BIKES);
 for(const id of IDS){const B=BIKES[id];B.part={};B.catOf={};for(const c of B.cats)for(const p of c.parts){B.part[p.id]=p;B.catOf[p.id]=c.id}B.cat=Object.fromEntries(B.cats.map(c=>[c.id,c]))}
 const mkTask=(b,t,i)=>({id:'t'+i,part:t[0],name:t[1],everyKm:t[2],everyDays:t[3],lastKm:t[2]?b.odo-t[4]:b.odo,lastDate:ago(t[5]||0)});
-const seed=()=>{const s={v:4,bikes:{}};for(const id of IDS){const b=BIKES[id];
+const seed=()=>{const s={v:5,bikes:{}};for(const id of IDS){const b=BIKES[id];
  s.bikes[id]={odo:b.odo,details:b.details.map(r=>[...r]),tasks:b.tasks.map((t,i)=>mkTask(b,t,i)),log:[{date:ago(9),km:b.odo,text:'Garage set up'}]}}return s};
 const OLD_COWBOY={'Model':'Cowboy Cruiser','Type':'E-bike','Frame size':'','Drive':'Gates carbon belt, 60T / 20T','Motor':'Rear hub','Battery':'Removable','Brakes':'Hydraulic disc','Tyres':'47-584 (27.5 × 1.75")','Lights':'Integrated front and rear','Serial no.':'','Bought':''};
 function migrate(s){if(!s||!s.bikes)return seed();if((s.v||1)>=2)return s;
@@ -384,7 +388,14 @@ function migrate(s){if(!s||!s.bikes)return seed();if((s.v||1)>=2)return s;
   for(const [k,v] of cb.details)if(!nd.some(r=>r[0]===k)&&v&&v!==OLD_COWBOY[k])nd.push([k,v]);cb.details=nd}
  for(const id of IDS)if(!s.bikes[id])s.bikes[id]=seed().bikes[id];
  s.v=2;return s}
-function migrate4(s){if((s.v||1)>=4)return s;for(const id in s.bikes){const b=s.bikes[id];for(const t of b.tasks)if(t.lastKm>b.odo)t.lastKm=b.odo}s.v=4;return s}
+// v5: the 2027 Canyon model adds a bike computer and a front light: add their tasks and detail rows to saved data.
+function migrate5(s){if((s.v||1)>=5)return s;const c=s.bikes.canyon,B=BIKES.canyon;
+ if(c){const have=new Set(c.tasks.map(t=>t.part+'|'+t.name.toLowerCase()));
+  B.tasks.forEach((t,i)=>{if((t[0]==='light'||t[0]==='computer')&&!have.has(t[0]+'|'+t[1].toLowerCase()))c.tasks.push({...mkTask({odo:c.odo},t,i),id:'n'+i})});
+  for(const [k,v] of B.details)if(!c.details.some(r=>r[0]===k)){const at=c.details.findIndex(r=>r[0]==='Serial no.');c.details.splice(at<0?c.details.length:at,0,[k,v])}}
+ s.v=5;return s}
+function migrate4(s){return migrate5(migrate4a(s))}
+function migrate4a(s){if((s.v||1)>=4)return s;for(const id in s.bikes){const b=s.bikes[id];for(const t of b.tasks)if(t.lastKm>b.odo)t.lastKm=b.odo}s.v=4;return s}
 function migrate3(s){if((s.v||1)>=3)return s;const c=s.bikes.canyon;if(c){for(const r of c.details){if(r[0]==='Wheels'&&r[1]==='DT Swiss 240 hubs')r[1]='DT Swiss ERC 1600 Dicut';if(r[0]==='Tyres'&&r[1]==='')r[1]='Schwalbe Pro One Evo TLE, 32 mm'}}s.v=3;return s}
 
 /* ---------- state + saving ---------- */
@@ -713,13 +724,14 @@ R.setAnimationLoop(now=>{for(const t of [...tweens])t.step(performance.now());if
 const lit={v:0};let dark=false;
 function addLamps(root,grp){const L=[];const find=re=>{const ms=[];root.traverse(o=>{if(o.isMesh&&re.test(o.name||''))ms.push(o)});return ms};
  const box=ms=>{const b=new THREE.Box3();ms.forEach(m=>b.expandByObject(m));return b};
- const head=find(/headlamp.*(diffuser|lens)/i),tail=find(/tail.?light.*(diffuser|lens)/i),leds=find(/level.?led|charge.indicator/i);
+ const head=find(/headlamp.*(diffuser|lens)|knog_blinder_(lens|led|optic)/i),tail=find(/tail.?light.*(diffuser|lens)/i),leds=find(/level.?led|charge.indicator/i);
  head.forEach(m=>m.userData.glow={c:0xfff2df,i:9});tail.forEach(m=>{m.userData.glow={c:0xff1408,i:7};m.material.color.setHex(0xe6e4df);m.material.roughness=.35;m.material.transmission=0;});leds.forEach(m=>m.userData.glow={c:0xd6ffe6,i:3});
  if(head.length){const p=box(head).getCenter(new THREE.Vector3()),f=Math.sign(p.x)||1;
   /* a modest 'be seen' lamp: narrow, aimed down, short throw, real shadows */
   const sp=new THREE.SpotLight(0xffefd6,0,3.4,.36,.9,1.7);sp.position.set(p.x+f*.025,p.y,p.z);sp.target.position.set(p.x+f*.95,0,p.z);
   sp.shadow.mapSize.set(1024,1024);sp.shadow.bias=-.0006;sp.shadow.normalBias=.01;sp.shadow.camera.near=.03;sp.shadow.camera.far=3.4;sp.shadow.radius=3;grp.add(sp,sp.target);
-  const halo=new THREE.PointLight(0xffefd6,0,.28,2);halo.position.set(p.x+f*.03,p.y,p.z);grp.add(halo);
+  /* a clip-on light (Knog) hangs clear of the frame: keep its glow small so it doesn't light the head tube behind it */
+  const clip=head.some(m=>/knog/i.test(m.name)),halo=new THREE.PointLight(0xffefd6,0,clip?.1:.28,2);halo.position.set(p.x+f*(clip?.05:.03),p.y,p.z);grp.add(halo);
   L.push({o:sp,max:16,sh:true},{o:halo,max:.25})}
  if(tail.length){const p=box(tail).getCenter(new THREE.Vector3());
   const pl=new THREE.PointLight(0xff1a0c,0,.75,2);pl.position.copy(p);grp.add(pl);L.push({o:pl,max:.9})}
