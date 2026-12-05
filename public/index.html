@@ -696,8 +696,7 @@ function genUV(o,mode,perM){const g=o.geometry,P=g.attributes.position,N=g.attri
    if(X>=Y&&X>=Z){uv[i*2]=v.z*s;uv[i*2+1]=v.y*s}else if(Y>=Z){uv[i*2]=v.x*s;uv[i*2+1]=v.z*s}else{uv[i*2]=v.x*s;uv[i*2+1]=v.y*s}}}
  g.setAttribute('uv1',new THREE.BufferAttribute(uv,2));return true}
 function detailize(root){root.traverse(o=>{if(o.isMesh&&/tyre|sidewall/i.test(o.name||''))o.userData.rubber=true});root.traverse(o=>{if(!o.isMesh||!o.material||o.material.normalMap)return;const n=o.name||'';let k=null,perM=1,ns=.3;
- if(/pace_cp0048_core_basebar|seatpost_sp0093|cp0048_·_aero_wing|vcls_aero_seatpost/i.test(n)){k='carbon';perM=1/.03;ns=.18}                 // raw carbon bar and seatpost: twill under the clearcoat
- else if((/rotor/i.test(n)&&!/spider|bolt|screw/i.test(n))||/^rt-mt900_160mm__2(001)?_1$/i.test(n)){k='turned';perM=1/.02;ns=.35}                 // brake rotors: fine turned rings
+ if((/rotor/i.test(n)&&!/spider|bolt|screw/i.test(n))||/^rt-mt900_160mm__2(001)?_1$/i.test(n)){k='turned';perM=1/.02;ns=.35}                 // brake rotors: fine turned rings
  else if(/^(front|rear)_tyre$/i.test(n)){k='grain';perM=1/.03;ns=.3}                                     // slick road tyres: fine grain (see rubberize)
  if(!k||!genUV(o,k==='turned'?'polar':'box',perM))return;o.material.normalMap=detail(k);o.material.normalScale.set(ns,ns);o.material.needsUpdate=true});
  root.traverse(o=>{if(o.isMesh&&o.userData.rubber)rubberize(o)})}
