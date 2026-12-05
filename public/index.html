@@ -249,8 +249,8 @@ const BIKES={
    {k:'stem',on:/cp0048/i,part:'cockpit',color:'#a4a4a4',w:.02,depth:.02,place:[{from:[.7995,.8629,-1],dir:[0,0,1],X:[-1,0,0]}]},
    {k:'post',on:/vcls_aero_seatpost/i,part:'saddle',color:'#9e9e9e',w:.075,depth:.02,place:[{from:[.2179,.8983,-1],dir:[0,0,1],X:[-.28,.96,0]}]},
    {k:'scale',on:/vcls_aero_seatpost/i,part:'saddle',color:'#9e9e9e',w:.0196,depth:.02,place:[{from:[.2333,.8246,-1],dir:[0,0,1],X:[-.96,-.28,0]}]}],
-  mats:{'Champagne clearcoat • CANYON livery':{color:'#beb49f',map:null},'Machined alloy':{color:'#6f7378',roughness:.45},'PACE | satin UD carbon':{color:'#1f2022',roughness:.66,metalness:0}},tint:[[/chain/i,{color:'#55595e',roughness:.55}],[/^sr3057/i,{color:'#1d1e20',roughness:.58,metalness:.05}],[/vcls_aero_seatpost/i,{color:'#1f2022',roughness:.66,metalness:0}]],paint:{re:/unified_moulded_frame|fk0165_fork/i,keep:true,marks:[],
-   sidewall:{text:'SCHWALBE ▮▮▮▮▮ PRO ONE',r:.327,box:.74,font:'700 30px "Helvetica Neue",Helvetica,Arial,sans-serif',re:/tyre/i}},file:'models/canyon.json?v=1511802a',
+  mats:{'Champagne clearcoat • CANYON livery':{color:'#beb49f',map:null,ns:.3},'Champagne • metallic clearcoat':{ns:.3},'Machined alloy':{color:'#6f7378',roughness:.45},'PACE | satin UD carbon':{color:'#1f2022',roughness:.66,metalness:0}},tint:[[/chain/i,{color:'#55595e',roughness:.55}],[/^sr3057/i,{color:'#1d1e20',roughness:.58,metalness:.05}],[/vcls_aero_seatpost/i,{color:'#1f2022',roughness:.66,metalness:0}]],paint:{re:/unified_moulded_frame|fk0165_fork/i,keep:true,marks:[],
+   sidewall:{text:'SCHWALBE ▮▮▮▮▮ PRO ONE',r:.327,box:.74,font:'700 30px "Helvetica Neue",Helvetica,Arial,sans-serif',re:/tyre/i}},file:'models/canyon.json?v=6bb9d79c',
   cats:[
    {id:'frame',name:'Frame & fork',color:0x9aa3ad,pin:{of:'frame',f:[.47,.9,.5]},parts:[P('frame','Frame','Endurace CF SLX, size M, with down tube storage hatch'),P('fork','Fork & headset','FK0165 CF disc')]},
    {id:'train',name:'Drivetrain',color:0xb483ff,pin:{of:'chain'},parts:[P('chain','Chain','Shimano CN-M8100, 116 links'),P('cassette','Cassette','11–34, 12-speed'),P('crank','Crankset','Ultegra 50/34, 165 mm'),P('rd','Rear derailleur','Ultegra Di2'),P('fd','Front derailleur','Ultegra Di2')]},
@@ -704,8 +704,7 @@ function genUV(o,mode,perM){const g=o.geometry,P=g.attributes.position,N=g.attri
    if(X>=Y&&X>=Z){uv[i*2]=v.z*s;uv[i*2+1]=v.y*s}else if(Y>=Z){uv[i*2]=v.x*s;uv[i*2+1]=v.z*s}else{uv[i*2]=v.x*s;uv[i*2+1]=v.y*s}}}
  g.setAttribute('uv1',new THREE.BufferAttribute(uv,2));return true}
 function detailize(root){root.traverse(o=>{if(o.isMesh&&/tyre|sidewall/i.test(o.name||''))o.userData.rubber=true});root.traverse(o=>{if(!o.isMesh||!o.material||o.material.normalMap)return;const n=o.name||'';let k=null,perM=1,ns=.3;
- if((/rotor/i.test(n)&&!/spider|bolt|screw/i.test(n))||/^rt-mt900_160mm__2(001)?_1$/i.test(n)){k='turned';perM=1/.02;ns=.35}                 // brake rotors: fine turned rings
- else if(/^(front|rear)_tyre$/i.test(n)){k='grain';perM=1/.03;ns=.3}                                     // slick road tyres: fine grain (see rubberize)
+ if(/^(front|rear)_tyre$/i.test(n)){k='grain';perM=1/.03;ns=.3}                                     // slick road tyres: fine grain (see rubberize)
  if(!k||!genUV(o,k==='turned'?'polar':'box',perM))return;o.material.normalMap=detail(k);o.material.normalScale.set(ns,ns);o.material.needsUpdate=true});
  root.traverse(o=>{if(o.isMesh&&o.userData.rubber)rubberize(o)})}
 
@@ -866,6 +865,12 @@ function resetView(){ctl.autoRotate=true;const t=ctl.target;tween(t,{x:0,y:.5,z:
 function focusSet(){if(!shown||overview)return null;const B=B_();
  if(selPart){const p=B.part[selPart];const id=shown.parts[selPart].meshes.length?selPart:(p.at||null);return id?new Set([id]):new Set(B.cat[selCat].parts.map(x=>x.id))}
  if(selCat)return new Set(B.cat[selCat].parts.map(x=>x.id));return null}
+/* fit the key light's shadow frustum to the bikes on show, so shadow texels stay ~1 mm instead of ~3 mm */
+const _sc=[...Array(8)].map(()=>new THREE.Vector3());let _sk='';
+function fitShadow(){const list=overview?Object.values(models):shown?[shown]:Object.values(models);if(!list.length)return;const c=key.shadow.camera;c.position.copy(key.position);c.lookAt(key.target.position);c.updateMatrixWorld();
+ let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9,z0=1e9,z1=-1e9;for(const md of list){if(!md.root.visible&&list.length>1)continue;if(!md._lb){md.root.updateMatrixWorld(true);md._lb=new THREE.Box3().setFromObject(md.root).translate(md.root.position.clone().negate())}const b=md._lb,o=md.root.position;let i=0;
+  for(const X of [b.min.x,b.max.x])for(const Y of [b.min.y,b.max.y])for(const Z of [b.min.z,b.max.z]){const v=_sc[i++].set(X+o.x,Y+o.y,Z+o.z).applyMatrix4(c.matrixWorldInverse);x0=Math.min(x0,v.x);x1=Math.max(x1,v.x);y0=Math.min(y0,v.y);y1=Math.max(y1,v.y);z0=Math.min(z0,v.z);z1=Math.max(z1,v.z)}}
+ const m=.12,k=[x0,x1,y0,y1,z0,z1].map(v=>v.toFixed(2)).join();if(k===_sk)return;_sk=k;Object.assign(c,{left:x0-m,right:x1+m,bottom:y0-m,top:y1+m,near:Math.max(.05,-z1-.6),far:-z0+.6});c.updateProjectionMatrix()}
 function applyView(){const fs=overview?null:focusSet();const list=overview?Object.values(models):shown?[shown]:[];
  for(const md of list)md.root.traverse(o=>{if(!o.isMesh)return;const m=o.material,b=o.userData.base;const inF=!fs||(o.userData.part&&fs.has(o.userData.part));
   if(inF){m.transparent=b.t;m.opacity=b.op;m.depthWrite=b.dw}else{m.transparent=true;m.opacity=.03;m.depthWrite=false}
@@ -925,7 +930,7 @@ const fitD=()=>{const t=Math.tan(THREE.MathUtils.degToRad(cam.fov/2)),{w,H,lim}=
  return Math.max(3.2,1.08*H/(t*w),.72*H/(t*Math.max(lim-70,.3*innerHeight)))};
 addEventListener('resize',size);addEventListener('pageshow',size);if(window.ResizeObserver)new ResizeObserver(()=>size()).observe(canvas);size();
 const clock=new THREE.Clock();let lastLit=-1;
-R.setAnimationLoop(now=>{for(const t of [...tweens])t.step(performance.now());if(lit.v!==lastLit){lastLit=lit.v;applyLit()}const dt=clock.getDelta();ctl.update();bakeCS();if(!ptFrame()){renderRefl();composer.render()}placePins()});
+R.setAnimationLoop(now=>{for(const t of [...tweens])t.step(performance.now());if(lit.v!==lastLit){lastLit=lit.v;applyLit()}const dt=clock.getDelta();ctl.update();fitShadow();bakeCS();if(!ptFrame()){renderRefl();composer.render()}placePins()});
 
 
 /* ---------- theme + bike lights ---------- */
