@@ -546,51 +546,58 @@ function battCard(){const head=`<div class="hd"><div><h2>Battery history</h2><p 
 const SVGN='http://www.w3.org/2000/svg';
 function sv(tag,at,par){const e=document.createElementNS(SVGN,tag);for(const k in at)e.setAttribute(k,at[k]);par&&par.append(e);return e}
 function niceStep(span,n){const raw=span/n,m=10**Math.floor(Math.log10(raw)),f=raw/m;return (f<1.5?1:f<3?2:f<7?5:10)*m}
+// Charts as a dot matrix, Nothing-style: every mark is a dot on one grid. Green, red below 20%.
 function drawBatt(){const box=document.getElementById('bch');if(!box||!BLOG||BLOG.length<2)return;box.textContent='';
- const W=Math.max(240,box.clientWidth),H=190,L=30,R=8,T=10,B=24,pw=W-L-R,ph=H-T-B;
+ const G=6,W=Math.max(240,box.clientWidth),L=30,R=6,T=8,B=22,nr=Math.floor((206-T-B)/G),ph=nr*G,H=T+ph+B,pw=Math.floor((W-L-R)/G)*G,nc=pw/G;
  const svg=sv('svg',{viewBox:`0 0 ${W} ${H}`,height:H,role:'img'},box);
  const tip=document.createElement('div');tip.className='btip';box.append(tip);
- const showTip=(x,y,lines)=>{tip.textContent='';const b=document.createElement('b');b.textContent=lines[0];tip.append(b);for(const l of lines.slice(1)){const d=document.createElement('div');d.textContent=l;tip.append(d)}tip.style.display='block';tip.style.left=Math.max(60,Math.min(W-60,x))+'px';tip.style.top=(y-8)+'px'};
+ const showTip=(x,y,lines)=>{tip.textContent='';const b=document.createElement('b');b.textContent=lines[0];tip.append(b);for(const l of lines.slice(1)){const d=document.createElement('div');d.textContent=l;tip.append(d)}tip.style.display='block';tip.style.left=Math.max(70,Math.min(W-70,x))+'px';tip.style.top=(y-10)+'px'};
  const hideTip=()=>{tip.style.display='none'};
- const yv=p=>T+ph*(1-p/100);
- for(const p of [0,25,50,75,100]){sv('line',{x1:L,x2:W-R,y1:yv(p),y2:yv(p),class:'gr'},svg);if(p%50===0)sv('text',{x:L-6,y:yv(p)+3,'text-anchor':'end',class:'ax'},svg).textContent=p+'%'}
+ const cx=c=>L+c*G+G/2,ry=r=>T+ph-r*G-G/2;            // dot centres: column c, row r (row 0 at the bottom)
+ const dotsG=sv('g',{},svg),hiG=sv('g',{},svg);
+ const dot=(par,c,r,fill,op,rad)=>sv('circle',{cx:cx(c),cy:ry(r),r:rad,fill,opacity:op},par);
+ const lab=(x,y,t,a)=>{sv('text',{x,y,'text-anchor':a||'end',class:'ax'},svg).textContent=t};
  if(bView==='km'){
   const kmax=BLOG[BLOG.length-1][1];let pts=bRange?BLOG.filter(q=>q[1]>=kmax-bRange):BLOG;if(pts.length<2)pts=BLOG.slice(-2);
-  const k0=pts[0][1],k1=Math.max(k0+1,pts[pts.length-1][1]),xv=k=>L+pw*(k-k0)/(k1-k0);
+  const k0=pts[0][1],k1=Math.max(k0+1,pts[pts.length-1][1]),kAt=x=>k0+(x-L)/pw*(k1-k0);
   svg.setAttribute('aria-label',`Battery percentage from ${Math.round(k0)} to ${Math.round(k1)} km`);
-  const st=niceStep(k1-k0,4);for(let k=Math.ceil(k0/st)*st;k<=k1+1e-9;k+=st)sv('text',{x:xv(k),y:H-6,'text-anchor':'middle',class:'ax'},svg).textContent=Math.round(k).toLocaleString('en-GB');
-  const d=pts.map((q,i)=>(i?'L':'M')+xv(q[1]).toFixed(1)+' '+yv(q[2]).toFixed(1)).join('');
-  // green above 20%, red below: one gradient with a hard stop at the 20% line
-  const defs=sv('defs',{},svg),gid='bg'+Math.random().toString(36).slice(2,7);
-  for(const [id,op] of [[gid,1],[gid+'a',.12]]){const g=sv('linearGradient',{id,gradientUnits:'userSpaceOnUse',x1:0,x2:0,y1:yv(100),y2:yv(0)},defs);
-   [[0,'--bgo'],[.8,'--bgo'],[.8,'--blo'],[1,'--blo']].forEach(([o,c])=>sv('stop',{offset:o,'stop-color':`var(${c})`,'stop-opacity':op},g))}
-  sv('path',{d:d+`L${xv(pts[pts.length-1][1]).toFixed(1)} ${yv(0)}L${xv(pts[0][1]).toFixed(1)} ${yv(0)}Z`,fill:`url(#${gid}a)`,stroke:'none'},svg);
-  sv('line',{x1:L,x2:W-R,y1:yv(20),y2:yv(20),stroke:'var(--blo)','stroke-width':1,opacity:.6},svg);sv('text',{x:L-6,y:yv(20)+3,'text-anchor':'end',class:'ax'},svg).textContent='20%';
-  sv('path',{d,fill:'none',stroke:`url(#${gid})`,'stroke-width':2,'stroke-linejoin':'round','stroke-linecap':'round'},svg);
-  const pc=v=>v<20?'var(--blo)':'var(--bgo)';
-  const last=pts[pts.length-1];sv('circle',{cx:xv(last[1]),cy:yv(last[2]),r:4,fill:pc(last[2]),stroke:'var(--card2)','stroke-width':2},svg);
-  const hair=sv('line',{y1:T,y2:T+ph,stroke:'var(--mute)','stroke-width':1,visibility:'hidden'},svg),dot=sv('circle',{r:4,fill:'var(--bgo)',stroke:'var(--card2)','stroke-width':2,visibility:'hidden'},svg);
-  const move=e=>{const r=svg.getBoundingClientRect(),x=(e.clientX-r.left)*W/r.width,k=k0+(x-L)/pw*(k1-k0);
-   let i=0,bd=1e9;pts.forEach((q,j)=>{const dd=Math.abs(q[1]-k);if(dd<bd-1e-9||(Math.abs(dd-bd)<1e-9))  {bd=dd;i=j}});
-   let j=i;while(j>0&&Math.abs(pts[j-1][1]-pts[i][1])<.05)j--;const q=pts[i],lo=pts[j];
-   const X=xv(q[1]);hair.setAttribute('x1',X);hair.setAttribute('x2',X);hair.setAttribute('visibility','visible');dot.setAttribute('cx',X);dot.setAttribute('cy',yv(q[2]));dot.setAttribute('fill',pc(q[2]));dot.setAttribute('visibility','visible');
-   showTip(X,yv(q[2]),[Math.round(q[2])+'%'+(q[2]<20?' · low':''),n1(q[1])+' km · '+bDate(q[0]),...(lo!==q&&q[2]-lo[2]>=3?['Charged from '+Math.round(lo[2])+'%']:[])])};
-  svg.addEventListener('pointermove',move);svg.addEventListener('pointerdown',move);svg.addEventListener('pointerleave',()=>{hideTip();hair.setAttribute('visibility','hidden');dot.setAttribute('visibility','hidden')});
+  const valAt=k=>{let v=pts[0][2];for(let i=0;i<pts.length-1;i++){const a=pts[i],b=pts[i+1];if(k>=a[1]&&k<=b[1]){v=b[1]-a[1]>.05?a[2]+(b[2]-a[2])*(k-a[1])/(b[1]-a[1]):b[2]}else if(a[1]>k)break}return v};
+  const rowV=r=>(r+.5)/nr*100,half=50/nr,col=v=>v<20?'var(--blo)':'var(--bgo)';
+  const cols=[];
+  for(let c=0;c<nc;c++){const ka=kAt(L+c*G),kb=kAt(L+(c+1)*G);const vs=[valAt(ka),valAt(kb)];let lo=null,hi=null;
+   pts.forEach((q,i)=>{if(q[1]>=ka&&q[1]<=kb){vs.push(q[2]);if(lo==null)lo=i;hi=i}});
+   const vmin=Math.min(...vs),vmax=Math.max(...vs),vend=vs[1];cols.push({vmin,vmax,vend,ka,kb,lo,hi});
+   for(let r=0;r<nr;r++){const v=rowV(r);
+    if(v>=vmin-half&&v<=vmax+half)dot(dotsG,c,r,col(v),1,1.8);        // the line
+    else if(v<vmin)dot(dotsG,c,r,col(v),.22,1.3);                        // the fill under it
+    else dot(dotsG,c,r,'var(--ink)',.07,1.1)}}                           // the empty grid
+  for(const v of [0,20,50,100])lab(L-6,ry(Math.min(nr-1,Math.round(v/100*nr-.5)))+3,v+'%');
+  const st=niceStep(k1-k0,4);for(let k=Math.ceil(k0/st)*st;k<=k1+1e-9;k+=st)lab(L+(k-k0)/(k1-k0)*pw,H-5,Math.round(k).toLocaleString('en-GB'),'middle');
+  const move=e=>{const rc=svg.getBoundingClientRect(),x=(e.clientX-rc.left)*W/rc.width;const c=Math.max(0,Math.min(nc-1,Math.floor((x-L)/G))),C=cols[c];
+   hiG.textContent='';for(let r=0;r<nr;r++){const v=rowV(r);if(v>=C.vmin-half&&v<=C.vmax+half)dot(hiG,c,r,'var(--ink)',1,2.1)}
+   const near=C.hi!=null?pts[C.hi]:pts.reduce((a,q)=>Math.abs(q[1]-C.kb)<Math.abs(a[1]-C.kb)?q:a);
+   const jump=C.lo!=null&&C.vmax-C.vmin>=3&&pts.slice(C.lo,C.hi+1).some((q,i,a)=>i&&q[2]-a[i-1][2]>=3);
+   showTip(cx(c),ry(Math.min(nr-1,Math.round(C.vend/100*nr-.5))),[Math.round(C.vend)+'%'+(C.vend<20?' · low':''),n1((C.ka+C.kb)/2)+' km · '+bDate(near[0]),...(jump?['Charged from '+Math.round(C.vmin)+'%']:[])])};
+  svg.addEventListener('pointermove',move);svg.addEventListener('pointerdown',move);svg.addEventListener('pointerleave',()=>{hideTip();hiG.textContent=''});
  }else{
-  const M=battModel(BLOG);let rs=M.good.slice(-40);if(bSort==='dist')rs=rs.slice().sort((a,b)=>a.km-b.km);
-  box.querySelectorAll('text.ax').forEach(t=>t.remove());svg.querySelectorAll('line.gr').forEach(l=>l.remove());
+  const M=battModel(BLOG);let rs=M.good.slice(-Math.min(40,Math.floor(nc/2)));if(bSort==='dist')rs=rs.slice().sort((a,b)=>a.km-b.km);
   if(!rs.length){const e=document.createElement('p');e.className='empty';e.textContent='No ride used 2% or more yet.';box.prepend(e);svg.remove();return}
-  const vmax=Math.max(...rs.map(r=>r.eff)),st=niceStep(vmax,3),top=Math.ceil(vmax/st)*st,yb=v=>T+ph*(1-v/top);
-  for(let v=0;v<=top+1e-9;v+=st){sv('line',{x1:L,x2:W-R,y1:yb(v),y2:yb(v),class:'gr'},svg);sv('text',{x:L-6,y:yb(v)+3,'text-anchor':'end',class:'ax'},svg).textContent=n1(v)}
-  sv('text',{x:L,y:H-6,class:'ax'},svg).textContent=bSort==='dist'?`Shortest ride (${n1(rs[0].km)} km) → longest (${n1(rs[rs.length-1].km)} km)`:'Oldest → newest';
-  svg.setAttribute('aria-label','Kilometres per 10% battery, one column per ride');
-  const slot=pw/rs.length,bw=Math.max(2,Math.min(24,slot-2));
-  rs.forEach((r,i)=>{const x=L+slot*i+(slot-bw)/2,y=yb(r.eff),h=yb(0)-y,rad=Math.min(4,bw/2,h);
-   const p=sv('path',{d:`M${x} ${yb(0)}V${y+rad}Q${x} ${y} ${x+rad} ${y}H${x+bw-rad}Q${x+bw} ${y} ${x+bw} ${y+rad}V${yb(0)}Z`,fill:'var(--bgo)'},svg);
-   const hit=sv('rect',{x:L+slot*i,y:T,width:slot,height:ph,fill:'transparent',tabindex:0},svg);
-   const on=()=>{p.setAttribute('fill-opacity',.75);showTip(x+bw/2,y,[n1(r.eff)+' km per 10%',bDate(r.t0)+(r.n>1?' · '+r.n+' trips joined':''),n1(r.km)+' km · '+Math.round(r.used)+'% used · '+n1(r.wh)+' Wh/km'])},off=()=>{p.removeAttribute('fill-opacity');hideTip()};
-   hit.addEventListener('pointerenter',on);hit.addEventListener('pointerdown',on);hit.addEventListener('focus',on);hit.addEventListener('pointerleave',off);hit.addEventListener('blur',off)});
-  if(M.per10){const ya=yb(M.per10);sv('line',{x1:L,x2:W-R,y1:ya,y2:ya,stroke:'var(--ink)','stroke-width':1,'stroke-dasharray':'0'},svg).setAttribute('opacity',.35);sv('text',{x:W-R,y:ya-4,'text-anchor':'end',class:'ax'},svg).textContent='avg '+n1(M.per10)}
+  const vmax=Math.max(...rs.map(r=>r.eff)),st=niceStep(vmax,3),top=Math.ceil(vmax/st)*st,per=top/nr;
+  svg.setAttribute('aria-label','Kilometres per 10% battery, one column of dots per ride');
+  // each ride gets a column (or two when there is room), with an empty column between rides
+  const fit=Math.floor(nc/rs.length),w=fit>=4?2:1,slot=Math.min(fit,w+2),used=slot*rs.length-(slot-w),off=Math.max(0,Math.floor((nc-used)/2));
+  for(let c=0;c<nc;c++)for(let r=0;r<nr;r++)dot(dotsG,c,r,'var(--ink)',.07,1.1);
+  const bars=rs.map((ride,i)=>{const c0=off+i*slot,n=ride.eff/per,full=Math.floor(n),frac=n-full,g=sv('g',{},dotsG);
+   for(let k=0;k<w;k++){for(let r=0;r<full;r++)dot(g,c0+k,r,'var(--bgo)',1,1.8);if(frac>.15&&full<nr)dot(g,c0+k,full,'var(--bgo)',.35+.65*frac,1.8)}
+   return{ride,c0,g,topR:Math.min(nr-1,full)}});
+  if(M.per10){const ar=Math.round(M.per10/per-.5);for(let c=0;c<nc;c+=1)if(!bars.some(b=>c>=b.c0&&c<b.c0+w))dot(dotsG,c,ar,'var(--ink)',.55,1.2);lab(W-R,H-5,'··· avg '+n1(M.per10),'end')}
+  for(let k=0;k<=3;k++){const v=top*k/3;lab(L-6,ry(Math.min(nr-1,Math.round(v/per-.5)))+3,n1(v))}
+  lab(L,H-5,bSort==='dist'?`Shortest (${n1(rs[0].km)} km) → longest (${n1(rs[rs.length-1].km)} km)`:'Oldest → newest','start');
+  const pick=e=>{const rc=svg.getBoundingClientRect(),x=(e.clientX-rc.left)*W/rc.width,c=Math.floor((x-L)/G);return bars.find(b=>c>=b.c0-1&&c<b.c0+w+1)};
+  let on=null;const show=b=>{if(on===b)return;if(on)on.g.querySelectorAll('circle').forEach(d=>d.setAttribute('fill','var(--bgo)'));on=b;if(!b){hideTip();return}
+   b.g.querySelectorAll('circle').forEach(d=>d.setAttribute('fill','var(--ink)'));const r=b.ride;
+   showTip(cx(b.c0)+(w-1)*G/2,ry(b.topR),[n1(r.eff)+' km per 10%',bDate(r.t0)+(r.n>1?' · '+r.n+' trips joined':''),n1(r.km)+' km · '+Math.round(r.used)+'% used · '+n1(r.wh)+' Wh/km'])};
+  svg.addEventListener('pointermove',e=>show(pick(e)));svg.addEventListener('pointerdown',e=>show(pick(e)));svg.addEventListener('pointerleave',()=>show(null));
  }}
 function openBatt(){showBatt=true;BLOG=BLOG||null;battLogPull();render()}
 setTimeout(()=>cowboyPull(false),200);
