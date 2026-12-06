@@ -58,7 +58,7 @@ h1{margin:0;font:400 27px/1 var(--serif);letter-spacing:-.01em}
 .sv{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}.sv h3{margin:0 0 2px}
 .smap{display:grid;grid-template-columns:auto 1fr;gap:8px 10px;align-items:center;margin-top:10px;font-size:13px}
 .smap select{width:100%;font:inherit;font-size:16px;padding:7px 10px;border:0;border-radius:10px;background:var(--chip);color:inherit;-webkit-appearance:none;appearance:none}
-.batt{display:inline-block;position:relative;width:19px;height:10px;border:1.5px solid currentColor;border-radius:3px;padding:1px;vertical-align:-1px;margin-right:2px}.batt i{display:block;height:100%;background:currentColor;border-radius:1px}.batt:after{content:'';position:absolute;right:-4px;top:2px;width:2px;height:3.5px;background:currentColor;border-radius:0 1px 1px 0}.low{color:var(--bad)}
+.batt{display:inline-block;position:relative;width:19px;height:10px;border:1.5px solid currentColor;border-radius:3px;padding:1px;vertical-align:-1px;margin-right:2px}.batt i{display:block;height:100%;background:var(--bgo);border-radius:1px}.low .batt i{background:var(--blo)}.batt:after{content:'';position:absolute;right:-4px;top:2px;width:2px;height:3.5px;background:currentColor;border-radius:0 1px 1px 0}.low{color:var(--bad)}
 .card.bhist{z-index:4;background:var(--card2)}
 @media (min-width:900px){.card.bhist{left:-220px}}
 .bseg{display:flex;gap:4px;margin:12px 0 6px;flex-wrap:wrap}.bseg button{font:500 11px/1 var(--mono,monospace);letter-spacing:.06em;text-transform:uppercase;padding:7px 10px;border-radius:999px;border:0;background:var(--chip);color:var(--mute);cursor:pointer}.bseg button[aria-pressed=true]{background:var(--ink);color:var(--card2)}
@@ -66,7 +66,7 @@ h1{margin:0;font:400 27px/1 var(--serif);letter-spacing:-.01em}
 .bch{position:relative;margin-top:4px;touch-action:pan-y}.bch svg{display:block;width:100%;overflow:visible}.bch .ax{font:10px var(--mono,monospace);fill:var(--mute)}.bch .gr{stroke:var(--line);stroke-width:1}
 .btip{position:absolute;pointer-events:none;background:var(--card2);box-shadow:0 6px 20px rgba(0,0,0,.18);border-radius:10px;padding:7px 9px;font-size:12px;line-height:1.35;white-space:nowrap;transform:translate(-50%,-100%);display:none;z-index:2}.btip b{font-size:14px;font-weight:600;display:block}
 .brides{margin-top:10px}.brides li{display:grid;grid-template-columns:1fr auto auto auto;gap:12px;font-size:12.5px;padding:7px 0;border-top:1px solid var(--line)}.brides{list-style:none;padding:0}.brides span:not(:first-child){text-align:right;font-variant-numeric:tabular-nums}
-:root{--ser1:#257de0}:root.dk{--ser1:#338ced}
+:root{--bgo:#006c10;--blo:#ef5350}:root.dk{--bgo:#1fb030;--blo:#cf3030}
 .cbx{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0 6px;padding:12px;border-radius:12px;background:var(--chip)}.cbx div{display:flex;flex-direction:column;gap:2px}.cbx .dm{font-size:22px}
 .stag{display:inline-flex;align-items:center;gap:6px}.stag>i{width:7px;height:7px;border-radius:50%;background:#fc4c02;display:inline-block}
 .wear{margin:10px 0 4px}.wear .wr{display:flex;justify-content:space-between;gap:10px;font-size:13px;margin-top:8px}.wear .wr b{font-weight:500}
@@ -551,15 +551,21 @@ function drawBatt(){const box=document.getElementById('bch');if(!box||!BLOG||BLO
   svg.setAttribute('aria-label',`Battery percentage from ${Math.round(k0)} to ${Math.round(k1)} km`);
   const st=niceStep(k1-k0,4);for(let k=Math.ceil(k0/st)*st;k<=k1+1e-9;k+=st)sv('text',{x:xv(k),y:H-6,'text-anchor':'middle',class:'ax'},svg).textContent=Math.round(k).toLocaleString('en-GB');
   const d=pts.map((q,i)=>(i?'L':'M')+xv(q[1]).toFixed(1)+' '+yv(q[2]).toFixed(1)).join('');
-  sv('path',{d:d+`L${xv(pts[pts.length-1][1]).toFixed(1)} ${yv(0)}L${xv(pts[0][1]).toFixed(1)} ${yv(0)}Z`,fill:'var(--ser1)','fill-opacity':.1,stroke:'none'},svg);
-  sv('path',{d,fill:'none',stroke:'var(--ser1)','stroke-width':2,'stroke-linejoin':'round','stroke-linecap':'round'},svg);
-  const last=pts[pts.length-1];sv('circle',{cx:xv(last[1]),cy:yv(last[2]),r:4,fill:'var(--ser1)',stroke:'var(--card2)','stroke-width':2},svg);
-  const hair=sv('line',{y1:T,y2:T+ph,stroke:'var(--mute)','stroke-width':1,visibility:'hidden'},svg),dot=sv('circle',{r:4,fill:'var(--ser1)',stroke:'var(--card2)','stroke-width':2,visibility:'hidden'},svg);
+  // green above 20%, red below: one gradient with a hard stop at the 20% line
+  const defs=sv('defs',{},svg),gid='bg'+Math.random().toString(36).slice(2,7);
+  for(const [id,op] of [[gid,1],[gid+'a',.12]]){const g=sv('linearGradient',{id,gradientUnits:'userSpaceOnUse',x1:0,x2:0,y1:yv(100),y2:yv(0)},defs);
+   [[0,'--bgo'],[.8,'--bgo'],[.8,'--blo'],[1,'--blo']].forEach(([o,c])=>sv('stop',{offset:o,'stop-color':`var(${c})`,'stop-opacity':op},g))}
+  sv('path',{d:d+`L${xv(pts[pts.length-1][1]).toFixed(1)} ${yv(0)}L${xv(pts[0][1]).toFixed(1)} ${yv(0)}Z`,fill:`url(#${gid}a)`,stroke:'none'},svg);
+  sv('line',{x1:L,x2:W-R,y1:yv(20),y2:yv(20),stroke:'var(--blo)','stroke-width':1,opacity:.6},svg);sv('text',{x:L-6,y:yv(20)+3,'text-anchor':'end',class:'ax'},svg).textContent='20%';
+  sv('path',{d,fill:'none',stroke:`url(#${gid})`,'stroke-width':2,'stroke-linejoin':'round','stroke-linecap':'round'},svg);
+  const pc=v=>v<20?'var(--blo)':'var(--bgo)';
+  const last=pts[pts.length-1];sv('circle',{cx:xv(last[1]),cy:yv(last[2]),r:4,fill:pc(last[2]),stroke:'var(--card2)','stroke-width':2},svg);
+  const hair=sv('line',{y1:T,y2:T+ph,stroke:'var(--mute)','stroke-width':1,visibility:'hidden'},svg),dot=sv('circle',{r:4,fill:'var(--bgo)',stroke:'var(--card2)','stroke-width':2,visibility:'hidden'},svg);
   const move=e=>{const r=svg.getBoundingClientRect(),x=(e.clientX-r.left)*W/r.width,k=k0+(x-L)/pw*(k1-k0);
    let i=0,bd=1e9;pts.forEach((q,j)=>{const dd=Math.abs(q[1]-k);if(dd<bd-1e-9||(Math.abs(dd-bd)<1e-9))  {bd=dd;i=j}});
    let j=i;while(j>0&&Math.abs(pts[j-1][1]-pts[i][1])<.05)j--;const q=pts[i],lo=pts[j];
-   const X=xv(q[1]);hair.setAttribute('x1',X);hair.setAttribute('x2',X);hair.setAttribute('visibility','visible');dot.setAttribute('cx',X);dot.setAttribute('cy',yv(q[2]));dot.setAttribute('visibility','visible');
-   showTip(X,yv(q[2]),[Math.round(q[2])+'%',n1(q[1])+' km · '+bDate(q[0]),...(lo!==q&&q[2]-lo[2]>=3?['Charged from '+Math.round(lo[2])+'%']:[])])};
+   const X=xv(q[1]);hair.setAttribute('x1',X);hair.setAttribute('x2',X);hair.setAttribute('visibility','visible');dot.setAttribute('cx',X);dot.setAttribute('cy',yv(q[2]));dot.setAttribute('fill',pc(q[2]));dot.setAttribute('visibility','visible');
+   showTip(X,yv(q[2]),[Math.round(q[2])+'%'+(q[2]<20?' · low':''),n1(q[1])+' km · '+bDate(q[0]),...(lo!==q&&q[2]-lo[2]>=3?['Charged from '+Math.round(lo[2])+'%']:[])])};
   svg.addEventListener('pointermove',move);svg.addEventListener('pointerdown',move);svg.addEventListener('pointerleave',()=>{hideTip();hair.setAttribute('visibility','hidden');dot.setAttribute('visibility','hidden')});
  }else{
   const M=battModel(BLOG);let rs=M.good.slice(-40);if(bSort==='dist')rs=rs.slice().sort((a,b)=>a.km-b.km);
@@ -571,7 +577,7 @@ function drawBatt(){const box=document.getElementById('bch');if(!box||!BLOG||BLO
   svg.setAttribute('aria-label','Kilometres per 10% battery, one column per ride');
   const slot=pw/rs.length,bw=Math.max(2,Math.min(24,slot-2));
   rs.forEach((r,i)=>{const x=L+slot*i+(slot-bw)/2,y=yb(r.eff),h=yb(0)-y,rad=Math.min(4,bw/2,h);
-   const p=sv('path',{d:`M${x} ${yb(0)}V${y+rad}Q${x} ${y} ${x+rad} ${y}H${x+bw-rad}Q${x+bw} ${y} ${x+bw} ${y+rad}V${yb(0)}Z`,fill:'var(--ser1)'},svg);
+   const p=sv('path',{d:`M${x} ${yb(0)}V${y+rad}Q${x} ${y} ${x+rad} ${y}H${x+bw-rad}Q${x+bw} ${y} ${x+bw} ${y+rad}V${yb(0)}Z`,fill:'var(--bgo)'},svg);
    const hit=sv('rect',{x:L+slot*i,y:T,width:slot,height:ph,fill:'transparent',tabindex:0},svg);
    const on=()=>{p.setAttribute('fill-opacity',.75);showTip(x+bw/2,y,[n1(r.eff)+' km per 10%',bDate(r.t0),n1(r.km)+' km · '+Math.round(r.used)+'% used · '+n1(r.wh)+' Wh/km'])},off=()=>{p.removeAttribute('fill-opacity');hideTip()};
    hit.addEventListener('pointerenter',on);hit.addEventListener('pointerdown',on);hit.addEventListener('focus',on);hit.addEventListener('pointerleave',off);hit.addEventListener('blur',off)});
