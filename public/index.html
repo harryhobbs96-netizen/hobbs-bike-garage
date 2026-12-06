@@ -930,11 +930,43 @@ const fitD=()=>{const t=Math.tan(THREE.MathUtils.degToRad(cam.fov/2)),{w,H,lim}=
  return Math.max(3.2,1.08*H/(t*w),.72*H/(t*Math.max(lim-70,.3*innerHeight)))};
 addEventListener('resize',size);addEventListener('pageshow',size);if(window.ResizeObserver)new ResizeObserver(()=>size()).observe(canvas);size();
 const clock=new THREE.Clock();let lastLit=-1;
-R.setAnimationLoop(now=>{for(const t of [...tweens])t.step(performance.now());if(lit.v!==lastLit){lastLit=lit.v;applyLit()}const dt=clock.getDelta();ctl.update();fitShadow();bakeCS();if(!ptFrame()){renderRefl();composer.render()}placePins()});
+R.setAnimationLoop(now=>{for(const t of [...tweens])t.step(performance.now());if(lit.v!==lastLit){lastLit=lit.v;applyLit()}const dt=clock.getDelta();ctl.update();fitShadow();updateGlow();bakeCS();if(!ptFrame()){renderRefl();composer.render()}placePins()});
 
 
 /* ---------- theme + bike lights ---------- */
 const lit={v:0};let dark=false;
+
+/* lens-shaped glow: principal axes of the lens give its length, width and facing; the card carries a soft pill of light
+   sized to the lens and fades as the view turns away from the lamp's face */
+function eig3(a){const A=[[a[0],a[1],a[2]],[a[1],a[3],a[4]],[a[2],a[4],a[5]]],V=[[1,0,0],[0,1,0],[0,0,1]];
+ for(let it=0;it<40;it++){let p=0,q=1,mx=Math.abs(A[0][1]);if(Math.abs(A[0][2])>mx){p=0;q=2;mx=Math.abs(A[0][2])}if(Math.abs(A[1][2])>mx){p=1;q=2;mx=Math.abs(A[1][2])}if(mx<1e-12)break;
+  const th=.5*Math.atan2(2*A[p][q],A[q][q]-A[p][p]),c=Math.cos(th),s=Math.sin(th);
+  for(let k=0;k<3;k++){const akp=A[k][p],akq=A[k][q];A[k][p]=c*akp-s*akq;A[k][q]=s*akp+c*akq}
+  for(let k=0;k<3;k++){const apk=A[p][k],aqk=A[q][k];A[p][k]=c*apk-s*aqk;A[q][k]=s*apk+c*aqk}
+  for(let k=0;k<3;k++){const vkp=V[k][p],vkq=V[k][q];V[k][p]=c*vkp-s*vkq;V[k][q]=s*vkp+c*vkq}}
+ return [0,1,2].map(i=>({val:A[i][i],vec:new THREE.Vector3(V[0][i],V[1][i],V[2][i])})).sort((x,y)=>y.val-x.val)}
+function glowCard(ms){const pts=[],v=new THREE.Vector3(),nrm=new THREE.Vector3();
+ for(const m of ms){m.updateMatrixWorld(true);const pa=m.geometry.attributes.position,na=m.geometry.attributes.normal,st=Math.max(1,Math.floor(pa.count/600));
+  for(let i=0;i<pa.count;i+=st){pts.push(v.fromBufferAttribute(pa,i).applyMatrix4(m.matrixWorld).clone());if(na)nrm.add(new THREE.Vector3().fromBufferAttribute(na,i).transformDirection(m.matrixWorld))}}
+ if(pts.length<6)return null;const c=new THREE.Vector3();pts.forEach(p=>c.add(p));c.divideScalar(pts.length);
+ const k=[0,0,0,0,0,0];for(const p of pts){const x=p.x-c.x,y=p.y-c.y,z=p.z-c.z;k[0]+=x*x;k[1]+=x*y;k[2]+=x*z;k[3]+=y*y;k[4]+=y*z;k[5]+=z*z}
+ const E=eig3(k),U=E[0].vec,W=E[1].vec,F=E[2].vec.clone();
+ /* facing: away from the bike, i.e. toward the rear for these lamps; average normals break ties */
+ if(F.x>0||(Math.abs(F.x)<.2&&F.dot(nrm)<0))F.negate();
+ let u0=1e9,u1=-1e9,w0=1e9,w1=-1e9,f1=-1e9;for(const p of pts){const d=p.clone().sub(c);u0=Math.min(u0,d.dot(U));u1=Math.max(u1,d.dot(U));w0=Math.min(w0,d.dot(W));w1=Math.max(w1,d.dot(W));f1=Math.max(f1,d.dot(F))}
+ const L=u1-u0,Wd=w1-w0,m=Math.max(.016,Wd*.9),cw=L+2*m,ch=Wd+2*m;
+ const px=900,cv=document.createElement('canvas');cv.width=Math.round(cw*px);cv.height=Math.round(ch*px);const x=cv.getContext('2d');
+ const r=Math.min(L,Wd)/2*px,sx=m*px,sy=m*px,ww=L*px,hh=Wd*px;const pill=()=>{x.beginPath();x.moveTo(sx+r,sy);x.arcTo(sx+ww,sy,sx+ww,sy+hh,r);x.arcTo(sx+ww,sy+hh,sx,sy+hh,r);x.arcTo(sx,sy+hh,sx,sy,r);x.arcTo(sx,sy,sx+ww,sy,r);x.closePath()};
+ for(const [blur,col] of [[m*px*.9,'rgba(255,30,12,.55)'],[m*px*.45,'rgba(255,60,30,.6)'],[m*px*.18,'rgba(255,140,110,.7)']]){x.save();x.shadowColor=col;x.shadowBlur=blur;x.fillStyle=col;pill();x.fill();x.restore()}
+ const tex=new THREE.CanvasTexture(cv);tex.colorSpace=THREE.SRGBColorSpace;
+ const mesh=new THREE.Mesh(new THREE.PlaneGeometry(cw,ch),new THREE.MeshBasicMaterial({map:tex,color:0xff3020,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false,opacity:0,toneMapped:false,side:THREE.DoubleSide}));
+ const ctr=c.clone().add(U.clone().multiplyScalar((u0+u1)/2)).add(W.clone().multiplyScalar((w0+w1)/2)).add(F.clone().multiplyScalar(f1+.002));
+ const V2=new THREE.Vector3().crossVectors(F,U).normalize();mesh.matrixAutoUpdate=true;mesh.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(U,V2,F));mesh.position.copy(ctr);mesh.renderOrder=5;mesh.visible=false;
+ return{mesh,fw:F}}
+const _gp=new THREE.Vector3();
+function updateGlow(){const v=lit.v;for(const id in models){const md=models[id];for(const l of md.lamps){if(!l.card)continue;
+  if(v<.01||!md.root.visible){l.o.visible=false;continue}l.o.getWorldPosition(_gp);const d=_gp.sub(cam.position).normalize(),f=Math.max(0,-d.dot(l.fw));
+  const op=l.max*v*Math.pow(f,1.4);l.o.material.opacity=op;l.o.visible=op>.004}}}
 let _glowTex=null;function glowTex(){if(_glowTex)return _glowTex;const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d'),g=x.createRadialGradient(64,64,0,64,64,64);g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.12,'rgba(255,200,190,.9)');g.addColorStop(.3,'rgba(255,80,60,.45)');g.addColorStop(.6,'rgba(255,40,20,.12)');g.addColorStop(1,'rgba(255,0,0,0)');x.fillStyle=g;x.fillRect(0,0,128,128);_glowTex=new THREE.CanvasTexture(c);_glowTex.colorSpace=THREE.SRGBColorSpace;return _glowTex}
 function addLamps(root,grp){const L=[];const find=re=>{const ms=[];root.traverse(o=>{if(o.isMesh&&re.test(o.name||''))ms.push(o)});return ms};
  const box=ms=>{const b=new THREE.Box3();ms.forEach(m=>b.expandByObject(m));return b};
@@ -949,11 +981,11 @@ function addLamps(root,grp){const L=[];const find=re=>{const ms=[];root.traverse
   L.push({o:sp,max:14,sh:true},{o:halo,max:.12})}
  if(tail.length||ruby.length){const p=box(tail.concat(ruby)).getCenter(new THREE.Vector3());
   const soft=!tail.length,pl=new THREE.PointLight(0xff1a0c,0,soft?.32:.75,2);pl.position.copy(p);if(soft)pl.position.x-=.045;grp.add(pl);L.push({o:pl,max:soft?.07:.9});
-  /* the lamp's own glow: an additive halo at the lens, so it reads lit without washing the frame red */
-  const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex(),color:0xff2412,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false,opacity:0,toneMapped:false}));halo.position.copy(p);halo.position.x-=soft?.008:.014;halo.scale.setScalar(soft?.066:.085);halo.renderOrder=5;grp.add(halo);L.push({o:halo,max:soft?.95:.9,op:true})}
+  /* the lamp's own glow: a card shaped like the lens, just in front of it, facing where the lamp points */
+  for(const set of [tail,ruby])if(set.length){const g=glowCard(set);if(g){grp.add(g.mesh);L.push({o:g.mesh,max:soft?1.7:1.6,card:true,fw:g.fw})}}}
  return L}
 function applyLit(){const v=lit.v;
- for(const id in models){const m=models[id];for(const l of m.lamps){if(l.op){l.o.material.opacity=l.max*v;l.o.visible=v>.01;continue}l.o.intensity=l.max*v;if(l.sh){const on=v>.02;if(l.o.castShadow!==on)l.o.castShadow=on}}
+ for(const id in models){const m=models[id];for(const l of m.lamps){if(l.card)continue;if(l.op){l.o.material.opacity=l.max*v;l.o.visible=v>.01;continue}l.o.intensity=l.max*v;if(l.sh){const on=v>.02;if(l.o.castShadow!==on)l.o.castShadow=on}}
   m.root.traverse(o=>{if(o.isMesh&&o.userData.glow)paint(o)})}}
 let dotTex=null;
 function dotBg(){const pr=R.getPixelRatio(),w=Math.round(canvas.clientWidth*pr),h=Math.round(canvas.clientHeight*pr);
