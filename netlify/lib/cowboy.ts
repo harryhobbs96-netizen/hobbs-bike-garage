@@ -8,9 +8,9 @@ import { getStore } from "@netlify/blobs"
 const BASE = "https://app-api.cowboy.bike"
 const APP_TOKEN = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9" // public app header, as in the community integration
 const CLIENT_TYPE = "HobbsGarage"
-const SESSION = "cowboy-session", CACHE = "cowboy-cache", FAIL = "cowboy-login-failed", LOG = "cowboy-battery-log"
+const SESSION = "cowboy-session", CACHE = "cowboy-cache", FAIL = "cowboy-login-failed", LOG = "cowboy-battery-log", TRIPS = "cowboy-trips"
 export const CACHE_MS = 5 * 60 * 1000
-const RETRY_LOGIN_MS = 30 * 60 * 1000, MAX_POINTS = 25000
+const RETRY_LOGIN_MS = 30 * 60 * 1000, MAX_POINTS = 25000, MAX_TRIPS = 5000, TRIPS_EVERY_MS = 6 * 3600 * 1000
 
 export const store = () => getStore({ name: "garage", consistency: "strong" })
 
@@ -18,6 +18,8 @@ type Sess = { accessToken: string; uid: string; client: string; expiry: number; 
 export type Reading = { configured: true; connected: true; fetchedAt: number; km: number | null; battery: number | null; range: number | null; health: number | null; seenAt: string | null }
 // one battery log point: [time ms, odometer km, battery %]
 export type Point = [number, number, number]
+// one Cowboy trip: start and end time (ms), km, and battery % at start and end when Cowboy reports them
+export type Trip = { id: string; s: number; e: number; km: number; b0: number | null; b1: number | null }
 
 export const creds = () => ({ email: Netlify.env.get("COWBOY_EMAIL") || "", password: Netlify.env.get("COWBOY_PASSWORD") || "" })
 
@@ -79,12 +81,65 @@ export async function readBike(force = false): Promise<Reading> {
   sess = absorb(sess!, r)
   await s.setJSON(SESSION, sess)
   const out = summarise(await r.json())
-  await s.setJSON(CACHE, out)
+  const prev = (await s.get(CACHE, { type: "json" })) as (Reading & { tripsAt?: number; tripsKm?: number }) | null
+  // trips only change when the bike has moved: ask for them then, and every few hours anyway
+  let tripsAt = prev?.tripsAt || 0, tripsKm = prev?.tripsKm ?? null
+  if (out.km != null && (out.km !== tripsKm || Date.now() - tripsAt > TRIPS_EVERY_MS)) {
+    try { await pullTrips(sess!); tripsAt = Date.now(); tripsKm = out.km } catch {}
+  }
+  await s.setJSON(CACHE, { ...out, tripsAt, tripsKm })
   await logPoint(out)
   return out
 }
 
-export const cached = async () => (await store().get(CACHE, { type: "json" })) as Reading | null
+// The trip list the Cowboy app shows. Only times, distance and battery are kept: never routes or places.
+async function pullTrips(sess: Sess) {
+  const s = store()
+  const get = async (path: string) => { const r = await fetch(`${BASE}${path}`, { headers: authHeaders(sess) }); return r.ok ? r.json() : null }
+  const res = (await get("/trips/recent")) ?? (await get(`/bikes/${sess.bikeId}/trips`))
+  const raw: any[] = Array.isArray(res) ? res : Array.isArray(res?.trips) ? res.trips : Array.isArray(res?.data) ? res.data : []
+  const fresh = raw.map(parseTrip).filter((t): t is Trip => !!t)
+  if (!fresh.length) return
+  const have = await readTrips()
+  const byId = new Map(have.map(t => [t.id, t]))
+  for (const t of fresh) byId.set(t.id, { ...byId.get(t.id), ...t })
+  const all = [...byId.values()].sort((a, b) => a.s - b.s).slice(-MAX_TRIPS)
+  await s.setJSON(TRIPS, { trips: all })
+}
+
+// battery fields on a trip, if Cowboy sends any: names like battery_start / start_battery_state_of_charge
+function tripBattery(t: any, end: boolean): number | null {
+  for (const k of Object.keys(t)) {
+    const kl = k.toLowerCase()
+    if (!/batter|soc|state_of_charge/.test(kl) || /health|range|autonomy/.test(kl)) continue
+    if (end ? /end|stop|finish|after|arriv/.test(kl) : /start|begin|before|depart/.test(kl)) { const v = num(t[k]); if (v != null && v >= 0 && v <= 100) return v }
+  }
+  return null
+}
+
+function parseTrip(t: any): Trip | null {
+  if (!t || typeof t !== "object") return null
+  const e = Date.parse(t.ended_at || t.finished_at || "")
+  const dur = num(t.duration) ?? num(t.moving_time)
+  let st = Date.parse(t.started_at || t.begun_at || "")
+  if (!isFinite(st) && isFinite(e) && dur != null) st = e - dur * 1000
+  let km = num(t.distance) ?? num(t.distance_km)
+  if (km != null && km > 300) km = km / 1000 // some responses give metres
+  if (!isFinite(e) || !isFinite(st) || km == null || km <= 0) return null
+  return { id: String(t.id ?? e), s: st, e, km: Math.round(km * 100) / 100, b0: tripBattery(t, false), b1: tripBattery(t, true) }
+}
+
+export async function readTrips(): Promise<Trip[]> {
+  const l = (await store().get(TRIPS, { type: "json" })) as { trips: Trip[] } | null
+  return l && Array.isArray(l.trips) ? l.trips : []
+}
+
+export const cached = async () => {
+  const c = (await store().get(CACHE, { type: "json" })) as (Reading & { tripsAt?: number; tripsKm?: number }) | null
+  if (!c) return null
+  const { tripsAt, tripsKm, ...out } = c
+  return out as Reading
+}
 
 export async function readLog(): Promise<Point[]> {
   const l = (await store().get(LOG, { type: "json" })) as { pts: Point[] } | null

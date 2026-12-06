@@ -508,8 +508,15 @@ function cowboyBatteryBlock(){if(cur!=='cowboy'||!CBD||!CBD.connected||CBD.batte
  const cell=(l,v)=>`<div><span class="lab">${l}</span><span class="dm">${v}</span></div>`;
  return `<div class="cbx">${cell('Charge',battHTML(CBD.battery))}${CBD.range!=null?cell('Range',km(CBD.range)):''}${CBD.health!=null?cell('Health',CBD.health+'%'):''}${CBD.seenAt?cell('Last seen',esc(agoTxt(Date.parse(CBD.seenAt)))):''}</div><div class="row" style="margin-top:0"><button class="btn" data-batt>Battery history ↗</button></div>`}
 /* battery history: every reading the server has logged, as [time, km, %] */
-let showBatt=false,BLOG=null,bView='km',bRange=0,bSort='date';
-async function battLogPull(){try{const r=await fetch(CAPI+'?log=1',{headers:hdr(),cache:'no-store'});if(!r.ok)return;const j=await r.json();BLOG=Array.isArray(j.pts)?j.pts:[];if(showBatt)render()}catch(e){}}
+let showBatt=false,BLOG=null,BTRIPS=[],bView='km',bRange=0,bSort='date';
+async function battLogPull(){try{const r=await fetch(CAPI+'?log=1',{headers:hdr(),cache:'no-store'});if(!r.ok)return;const j=await r.json();BLOG=Array.isArray(j.pts)?j.pts:[];BTRIPS=Array.isArray(j.trips)?j.trips:[];if(showBatt)render()}catch(e){}}
+// Rides are the trips Cowboy logs (start at unlock, end at lock). Back-to-back trips with no battery
+// reading between them are joined, since their usage can't be split. Without trips, rides are read off the log.
+function tripRides(trips){const out=[];let g=null;
+ for(const t of [...trips].sort((a,b)=>a.s-b.s)){
+  if(g&&g.p1==null&&t.b0==null){g.km+=t.km;g.p1=t.b1;g.n++;g.t1=t.e;continue}
+  if(g)out.push(g);g={t0:t.s,t1:t.e,km:t.km,p0:t.b0,p1:t.b1,n:1}}
+ if(g)out.push(g);for(const r of out)r.used=r.p0!=null&&r.p1!=null&&r.p0>=r.p1?r.p0-r.p1:null;return out}
 function battModel(pts){const rides=[],charges=[];let ride=null,chg=null;
  const endRide=()=>{if(ride){rides.push(ride);ride=null}},endChg=()=>{if(chg){if(chg.to-chg.from>=3)charges.push(chg);chg=null}};
  for(let i=1;i<pts.length;i++){const [t0,k0,p0]=pts[i-1],[t1,k1,p1]=pts[i],dk=k1-k0,dp=p1-p0;
@@ -517,7 +524,9 @@ function battModel(pts){const rides=[],charges=[];let ride=null,chg=null;
   else if(dk>.05){endRide();endChg();charges.push({t:t1,km:k1,from:p0,to:p1})}   // rode and charged between two readings
   else{endRide();if(dp>0){if(!chg)chg={t:t1,km:k1,from:p0,to:p1};else Object.assign(chg,{t:t1,to:p1})}else endChg()}}
  endRide();endChg();
- for(const r of rides){r.km=r.k1-r.k0;r.used=r.p0-r.p1;const ok=r.used>=2&&r.km>=.5;r.eff=ok?r.km/r.used*10:null;r.wh=ok?r.used/100*360/r.km:null}
+ for(const r of rides){r.km=r.k1-r.k0;r.used=r.p0-r.p1;r.n=1}
+ if(BTRIPS.length){rides.length=0;rides.push(...tripRides(BTRIPS))}
+ for(const r of rides){const ok=r.used!=null&&r.used>=2&&r.km>=.5;r.eff=ok?r.km/r.used*10:null;r.wh=ok?r.used/100*360/r.km:null}
  const good=rides.filter(r=>r.eff!=null),sk=good.reduce((a,r)=>a+r.km,0),su=good.reduce((a,r)=>a+r.used,0);
  return{rides,charges,good,per10:su?sk/su*10:null,full:su?sk/su*100:null,wh:sk?su/100*360/sk:null}}
 const bDate=t=>{const d=new Date(t);return d.toLocaleDateString('en-GB',{day:'numeric',month:'short'})+(canWrite?' '+d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}):'')};
@@ -530,9 +539,9 @@ function battCard(){const head=`<div class="hd"><div><h2>Battery history</h2><p 
  return head+`<div class="bstats">${tile('Per 10%',M.per10?n1(M.per10)+' km':'—')}${tile('Full charge',M.full?'≈'+Math.round(M.full)+' km':'—')}${tile('Wh per km',M.wh?n1(M.wh):'—')}</div>
  <div class="bseg" role="group" aria-label="Chart"><button data-bview="km" aria-pressed="${bView==='km'}">By km</button><button data-bview="ride" aria-pressed="${bView==='ride'}">By ride</button>
  <span style="flex:1"></span>${bView==='km'?[[100,'100 km'],[500,'500 km'],[0,'All']].map(([v,l])=>`<button data-brange="${v}" aria-pressed="${bRange===v}">${l}</button>`).join(''):[['date','In order'],['dist','By distance']].map(([v,l])=>`<button data-bsort="${v}" aria-pressed="${bSort===v}">${l}</button>`).join('')}</div>
- <p class="amsg" style="margin:0 0 4px">${bView==='km'?'Battery against the odometer. Each drop is riding, each jump straight up is a charge.':'Kilometres per 10% of battery for each ride. Taller is more efficient. Rides under 2% are left out.'}</p>
+ <p class="amsg" style="margin:0 0 4px">${bView==='km'?'Battery against the odometer. Each drop is riding, each jump straight up is a charge.':(BTRIPS.length?'Each ride is a trip your Cowboy logged, from unlock to lock. ':'')+'Kilometres per 10% of battery for each ride. Taller is more efficient. Rides that used under 2% are left out.'}</p>
  <div class="bch" id="bch"></div>
- <h3 style="margin-top:14px">Recent rides</h3>${M.rides.length?`<ul class="brides"><li class="lab"><span>Ride</span><span>km</span><span>Used</span><span>km / 10%</span></li>${M.rides.slice(-8).reverse().map(r=>`<li><span>${esc(bDate(r.t0))}</span><span>${n1(r.km)}</span><span>${Math.round(r.used)}%</span><span>${r.eff!=null?n1(r.eff):'—'}</span></li>`).join('')}</ul>`:'<p class="empty">No rides logged yet.</p>'}
+ <h3 style="margin-top:14px">Recent rides</h3>${M.rides.length?`<ul class="brides"><li class="lab"><span>Ride</span><span>km</span><span>Used</span><span>km / 10%</span></li>${M.rides.slice(-8).reverse().map(r=>`<li><span>${esc(bDate(r.t0))}${r.n>1?' · '+r.n+' trips':''}</span><span>${n1(r.km)}</span><span>${r.used!=null?Math.round(r.used)+'%':'—'}</span><span>${r.eff!=null?n1(r.eff):'—'}</span></li>`).join('')}</ul>`:'<p class="empty">No rides logged yet.</p>'}
  <p class="amsg">${M.charges.length} charge${M.charges.length===1?'':'s'} and ${M.rides.length} ride${M.rides.length===1?'':'s'} logged since ${esc(new Date(BLOG[0][0]).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}))}.</p>`}
 const SVGN='http://www.w3.org/2000/svg';
 function sv(tag,at,par){const e=document.createElementNS(SVGN,tag);for(const k in at)e.setAttribute(k,at[k]);par&&par.append(e);return e}
@@ -579,7 +588,7 @@ function drawBatt(){const box=document.getElementById('bch');if(!box||!BLOG||BLO
   rs.forEach((r,i)=>{const x=L+slot*i+(slot-bw)/2,y=yb(r.eff),h=yb(0)-y,rad=Math.min(4,bw/2,h);
    const p=sv('path',{d:`M${x} ${yb(0)}V${y+rad}Q${x} ${y} ${x+rad} ${y}H${x+bw-rad}Q${x+bw} ${y} ${x+bw} ${y+rad}V${yb(0)}Z`,fill:'var(--bgo)'},svg);
    const hit=sv('rect',{x:L+slot*i,y:T,width:slot,height:ph,fill:'transparent',tabindex:0},svg);
-   const on=()=>{p.setAttribute('fill-opacity',.75);showTip(x+bw/2,y,[n1(r.eff)+' km per 10%',bDate(r.t0),n1(r.km)+' km · '+Math.round(r.used)+'% used · '+n1(r.wh)+' Wh/km'])},off=()=>{p.removeAttribute('fill-opacity');hideTip()};
+   const on=()=>{p.setAttribute('fill-opacity',.75);showTip(x+bw/2,y,[n1(r.eff)+' km per 10%',bDate(r.t0)+(r.n>1?' · '+r.n+' trips joined':''),n1(r.km)+' km · '+Math.round(r.used)+'% used · '+n1(r.wh)+' Wh/km'])},off=()=>{p.removeAttribute('fill-opacity');hideTip()};
    hit.addEventListener('pointerenter',on);hit.addEventListener('pointerdown',on);hit.addEventListener('focus',on);hit.addEventListener('pointerleave',off);hit.addEventListener('blur',off)});
   if(M.per10){const ya=yb(M.per10);sv('line',{x1:L,x2:W-R,y1:ya,y2:ya,stroke:'var(--ink)','stroke-width':1,'stroke-dasharray':'0'},svg).setAttribute('opacity',.35);sv('text',{x:W-R,y:ya-4,'text-anchor':'end',class:'ax'},svg).textContent='avg '+n1(M.per10)}
  }}
