@@ -59,6 +59,14 @@ h1{margin:0;font:400 27px/1 var(--serif);letter-spacing:-.01em}
 .smap{display:grid;grid-template-columns:auto 1fr;gap:8px 10px;align-items:center;margin-top:10px;font-size:13px}
 .smap select{width:100%;font:inherit;font-size:16px;padding:7px 10px;border:0;border-radius:10px;background:var(--chip);color:inherit;-webkit-appearance:none;appearance:none}
 .batt{display:inline-block;position:relative;width:19px;height:10px;border:1.5px solid currentColor;border-radius:3px;padding:1px;vertical-align:-1px;margin-right:2px}.batt i{display:block;height:100%;background:currentColor;border-radius:1px}.batt:after{content:'';position:absolute;right:-4px;top:2px;width:2px;height:3.5px;background:currentColor;border-radius:0 1px 1px 0}.low{color:var(--bad)}
+.card.bhist{z-index:4;background:var(--card2)}
+@media (min-width:900px){.card.bhist{left:-220px}}
+.bseg{display:flex;gap:4px;margin:12px 0 6px;flex-wrap:wrap}.bseg button{font:500 11px/1 var(--mono,monospace);letter-spacing:.06em;text-transform:uppercase;padding:7px 10px;border-radius:999px;border:0;background:var(--chip);color:var(--mute);cursor:pointer}.bseg button[aria-pressed=true]{background:var(--ink);color:var(--card2)}
+.bstats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0 4px}.bstats div{display:flex;flex-direction:column;gap:3px;padding:10px;border-radius:12px;background:var(--chip)}.bstats .dm{font-size:20px}
+.bch{position:relative;margin-top:4px;touch-action:pan-y}.bch svg{display:block;width:100%;overflow:visible}.bch .ax{font:10px var(--mono,monospace);fill:var(--mute)}.bch .gr{stroke:var(--line);stroke-width:1}
+.btip{position:absolute;pointer-events:none;background:var(--card2);box-shadow:0 6px 20px rgba(0,0,0,.18);border-radius:10px;padding:7px 9px;font-size:12px;line-height:1.35;white-space:nowrap;transform:translate(-50%,-100%);display:none;z-index:2}.btip b{font-size:14px;font-weight:600;display:block}
+.brides{margin-top:10px}.brides li{display:grid;grid-template-columns:1fr auto auto auto;gap:12px;font-size:12.5px;padding:7px 0;border-top:1px solid var(--line)}.brides{list-style:none;padding:0}.brides span:not(:first-child){text-align:right;font-variant-numeric:tabular-nums}
+:root{--ser1:#257de0}:root.dk{--ser1:#338ced}
 .cbx{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0 6px;padding:12px;border-radius:12px;background:var(--chip)}.cbx div{display:flex;flex-direction:column;gap:2px}.cbx .dm{font-size:22px}
 .stag{display:inline-flex;align-items:center;gap:6px}.stag>i{width:7px;height:7px;border-radius:50%;background:#fc4c02;display:inline-block}
 .wear{margin:10px 0 4px}.wear .wr{display:flex;justify-content:space-between;gap:10px;font-size:13px;margin-top:8px}.wear .wr b{font-weight:500}
@@ -478,7 +486,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)pull()});
 addEventListener('online',()=>pull());
 /* ---------- Cowboy app ---------- */
 // The Cowboy's own odometer and battery, read through api/cowboy. Its mileage is the bike's real total,
-// so it wins over Strava for this bike, and the odometer only ever moves up to it.
+// so it wins over Strava for this bike, and the garage odometer follows it exactly.
 const CAPI='api/cowboy';
 const cowboyLive=()=>!!(CBD&&CBD.connected&&CBD.km!=null&&S.bikes.cowboy);
 const battHTML=(pct,txt)=>pct==null?'':`<span class="${pct<20?'low':''}"><span class="batt" aria-hidden="true"><i style="width:${Math.max(4,Math.min(100,pct))}%"></i></span> ${Math.round(pct)}%${txt||''}</span>`;
@@ -487,8 +495,9 @@ function applyCowboy(quiet){if(!cowboyLive())return false;const b=S.bikes.cowboy
  if(stravaOf('cowboy')){delete S.strava.map.cowboy;ch=true}
  const k=Math.round(CBD.km*10)/10;
  if(k>b.odo+.05){const d=Math.round((k-b.odo)*10)/10;b.odo=k;if(canWrite)b.log.push({date:today(),km:k,text:'Ride, '+d+' km (Cowboy)'});ch=true}
+ else if(k<b.odo-.05){b.odo=k;b.tasks.forEach(t=>{if(t.lastKm>k)t.lastKm=k});ch=true}
  if(ch&&canWrite)save();if(ch&&!quiet)render();return ch}
-async function cowboyPull(fresh){try{const r=await fetch(CAPI+(fresh?'?fresh=1':''),{headers:hdr(),cache:'no-store'});if(!r.ok)return;CBD=await r.json();if(!applyCowboy())render()}catch(e){}}
+async function cowboyPull(fresh){try{const r=await fetch(CAPI+(fresh?'?fresh=1':''),{headers:hdr(),cache:'no-store'});if(!r.ok)return;CBD=await r.json();if(!applyCowboy())render();if(showBatt)battLogPull()}catch(e){}}
 function cowboyCard(){let h=`<div class="sv"><h3>Cowboy app</h3>`;
  if(!CBD)return h+`<p class="amsg">Checking the Cowboy app…</p></div>`;
  if(!CBD.configured)return h+`<p class="amsg">Not set up yet. Add COWBOY_EMAIL and COWBOY_PASSWORD (your Cowboy app login) to the site's environment variables in Netlify, then deploy. Mileage and battery then come straight from the bike.</p></div>`;
@@ -497,7 +506,78 @@ function cowboyCard(){let h=`<div class="sv"><h3>Cowboy app</h3>`;
 async function cowboyAct(){cbBusy=true;render();await cowboyPull(true);cbBusy=false;render()}
 function cowboyBatteryBlock(){if(cur!=='cowboy'||!CBD||!CBD.connected||CBD.battery==null)return '';
  const cell=(l,v)=>`<div><span class="lab">${l}</span><span class="dm">${v}</span></div>`;
- return `<div class="cbx">${cell('Charge',battHTML(CBD.battery))}${CBD.range!=null?cell('Range',km(CBD.range)):''}${CBD.health!=null?cell('Health',CBD.health+'%'):''}${CBD.seenAt?cell('Last seen',esc(agoTxt(Date.parse(CBD.seenAt)))):''}</div>`}
+ return `<div class="cbx">${cell('Charge',battHTML(CBD.battery))}${CBD.range!=null?cell('Range',km(CBD.range)):''}${CBD.health!=null?cell('Health',CBD.health+'%'):''}${CBD.seenAt?cell('Last seen',esc(agoTxt(Date.parse(CBD.seenAt)))):''}</div><div class="row" style="margin-top:0"><button class="btn" data-batt>Battery history ↗</button></div>`}
+/* battery history: every reading the server has logged, as [time, km, %] */
+let showBatt=false,BLOG=null,bView='km',bRange=0,bSort='date';
+async function battLogPull(){try{const r=await fetch(CAPI+'?log=1',{headers:hdr(),cache:'no-store'});if(!r.ok)return;const j=await r.json();BLOG=Array.isArray(j.pts)?j.pts:[];if(showBatt)render()}catch(e){}}
+function battModel(pts){const rides=[],charges=[];let ride=null,chg=null;
+ const endRide=()=>{if(ride){rides.push(ride);ride=null}},endChg=()=>{if(chg){if(chg.to-chg.from>=3)charges.push(chg);chg=null}};
+ for(let i=1;i<pts.length;i++){const [t0,k0,p0]=pts[i-1],[t1,k1,p1]=pts[i],dk=k1-k0,dp=p1-p0;
+  if(dk>.05&&dp<=2){endChg();if(!ride)ride={t0,t1,k0,k1,p0,p1};else Object.assign(ride,{t1,k1,p1})}
+  else if(dk>.05){endRide();endChg();charges.push({t:t1,km:k1,from:p0,to:p1})}   // rode and charged between two readings
+  else{endRide();if(dp>0){if(!chg)chg={t:t1,km:k1,from:p0,to:p1};else Object.assign(chg,{t:t1,to:p1})}else endChg()}}
+ endRide();endChg();
+ for(const r of rides){r.km=r.k1-r.k0;r.used=r.p0-r.p1;const ok=r.used>=2&&r.km>=.5;r.eff=ok?r.km/r.used*10:null;r.wh=ok?r.used/100*360/r.km:null}
+ const good=rides.filter(r=>r.eff!=null),sk=good.reduce((a,r)=>a+r.km,0),su=good.reduce((a,r)=>a+r.used,0);
+ return{rides,charges,good,per10:su?sk/su*10:null,full:su?sk/su*100:null,wh:sk?su/100*360/sk:null}}
+const bDate=t=>{const d=new Date(t);return d.toLocaleDateString('en-GB',{day:'numeric',month:'short'})+(canWrite?' '+d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}):'')};
+const n1=v=>(Math.round(v*10)/10).toLocaleString('en-GB');
+function battCard(){const head=`<div class="hd"><div><h2>Battery history</h2><p class="sub">Cowboy · 360 Wh pack${CBD&&CBD.battery!=null?' · now '+Math.round(CBD.battery)+'%':''}</p></div><button class="ic" data-close="batt" aria-label="Close battery history">${IC.x}</button></div>`;
+ if(!BLOG)return head+`<p class="amsg">Loading the battery log…</p>`;
+ if(BLOG.length<2)return head+`<p class="amsg">Logging has started. The garage reads the battery every 10 minutes, so the graph fills in as you ride and charge.</p>`;
+ const M=battModel(BLOG);
+ const tile=(l,v)=>`<div><span class="lab">${l}</span><span class="dm">${v}</span></div>`;
+ return head+`<div class="bstats">${tile('Per 10%',M.per10?n1(M.per10)+' km':'—')}${tile('Full charge',M.full?'≈'+Math.round(M.full)+' km':'—')}${tile('Wh per km',M.wh?n1(M.wh):'—')}</div>
+ <div class="bseg" role="group" aria-label="Chart"><button data-bview="km" aria-pressed="${bView==='km'}">By km</button><button data-bview="ride" aria-pressed="${bView==='ride'}">By ride</button>
+ <span style="flex:1"></span>${bView==='km'?[[100,'100 km'],[500,'500 km'],[0,'All']].map(([v,l])=>`<button data-brange="${v}" aria-pressed="${bRange===v}">${l}</button>`).join(''):[['date','In order'],['dist','By distance']].map(([v,l])=>`<button data-bsort="${v}" aria-pressed="${bSort===v}">${l}</button>`).join('')}</div>
+ <p class="amsg" style="margin:0 0 4px">${bView==='km'?'Battery against the odometer. Each drop is riding, each jump straight up is a charge.':'Kilometres per 10% of battery for each ride. Taller is more efficient. Rides under 2% are left out.'}</p>
+ <div class="bch" id="bch"></div>
+ <h3 style="margin-top:14px">Recent rides</h3>${M.rides.length?`<ul class="brides"><li class="lab"><span>Ride</span><span>km</span><span>Used</span><span>km / 10%</span></li>${M.rides.slice(-8).reverse().map(r=>`<li><span>${esc(bDate(r.t0))}</span><span>${n1(r.km)}</span><span>${Math.round(r.used)}%</span><span>${r.eff!=null?n1(r.eff):'—'}</span></li>`).join('')}</ul>`:'<p class="empty">No rides logged yet.</p>'}
+ <p class="amsg">${M.charges.length} charge${M.charges.length===1?'':'s'} and ${M.rides.length} ride${M.rides.length===1?'':'s'} logged since ${esc(new Date(BLOG[0][0]).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}))}.</p>`}
+const SVGN='http://www.w3.org/2000/svg';
+function sv(tag,at,par){const e=document.createElementNS(SVGN,tag);for(const k in at)e.setAttribute(k,at[k]);par&&par.append(e);return e}
+function niceStep(span,n){const raw=span/n,m=10**Math.floor(Math.log10(raw)),f=raw/m;return (f<1.5?1:f<3?2:f<7?5:10)*m}
+function drawBatt(){const box=document.getElementById('bch');if(!box||!BLOG||BLOG.length<2)return;box.textContent='';
+ const W=Math.max(240,box.clientWidth),H=190,L=30,R=8,T=10,B=24,pw=W-L-R,ph=H-T-B;
+ const svg=sv('svg',{viewBox:`0 0 ${W} ${H}`,height:H,role:'img'},box);
+ const tip=document.createElement('div');tip.className='btip';box.append(tip);
+ const showTip=(x,y,lines)=>{tip.textContent='';const b=document.createElement('b');b.textContent=lines[0];tip.append(b);for(const l of lines.slice(1)){const d=document.createElement('div');d.textContent=l;tip.append(d)}tip.style.display='block';tip.style.left=Math.max(60,Math.min(W-60,x))+'px';tip.style.top=(y-8)+'px'};
+ const hideTip=()=>{tip.style.display='none'};
+ const yv=p=>T+ph*(1-p/100);
+ for(const p of [0,25,50,75,100]){sv('line',{x1:L,x2:W-R,y1:yv(p),y2:yv(p),class:'gr'},svg);if(p%50===0)sv('text',{x:L-6,y:yv(p)+3,'text-anchor':'end',class:'ax'},svg).textContent=p+'%'}
+ if(bView==='km'){
+  const kmax=BLOG[BLOG.length-1][1];let pts=bRange?BLOG.filter(q=>q[1]>=kmax-bRange):BLOG;if(pts.length<2)pts=BLOG.slice(-2);
+  const k0=pts[0][1],k1=Math.max(k0+1,pts[pts.length-1][1]),xv=k=>L+pw*(k-k0)/(k1-k0);
+  svg.setAttribute('aria-label',`Battery percentage from ${Math.round(k0)} to ${Math.round(k1)} km`);
+  const st=niceStep(k1-k0,4);for(let k=Math.ceil(k0/st)*st;k<=k1+1e-9;k+=st)sv('text',{x:xv(k),y:H-6,'text-anchor':'middle',class:'ax'},svg).textContent=Math.round(k).toLocaleString('en-GB');
+  const d=pts.map((q,i)=>(i?'L':'M')+xv(q[1]).toFixed(1)+' '+yv(q[2]).toFixed(1)).join('');
+  sv('path',{d:d+`L${xv(pts[pts.length-1][1]).toFixed(1)} ${yv(0)}L${xv(pts[0][1]).toFixed(1)} ${yv(0)}Z`,fill:'var(--ser1)','fill-opacity':.1,stroke:'none'},svg);
+  sv('path',{d,fill:'none',stroke:'var(--ser1)','stroke-width':2,'stroke-linejoin':'round','stroke-linecap':'round'},svg);
+  const last=pts[pts.length-1];sv('circle',{cx:xv(last[1]),cy:yv(last[2]),r:4,fill:'var(--ser1)',stroke:'var(--card2)','stroke-width':2},svg);
+  const hair=sv('line',{y1:T,y2:T+ph,stroke:'var(--mute)','stroke-width':1,visibility:'hidden'},svg),dot=sv('circle',{r:4,fill:'var(--ser1)',stroke:'var(--card2)','stroke-width':2,visibility:'hidden'},svg);
+  const move=e=>{const r=svg.getBoundingClientRect(),x=(e.clientX-r.left)*W/r.width,k=k0+(x-L)/pw*(k1-k0);
+   let i=0,bd=1e9;pts.forEach((q,j)=>{const dd=Math.abs(q[1]-k);if(dd<bd-1e-9||(Math.abs(dd-bd)<1e-9))  {bd=dd;i=j}});
+   let j=i;while(j>0&&Math.abs(pts[j-1][1]-pts[i][1])<.05)j--;const q=pts[i],lo=pts[j];
+   const X=xv(q[1]);hair.setAttribute('x1',X);hair.setAttribute('x2',X);hair.setAttribute('visibility','visible');dot.setAttribute('cx',X);dot.setAttribute('cy',yv(q[2]));dot.setAttribute('visibility','visible');
+   showTip(X,yv(q[2]),[Math.round(q[2])+'%',n1(q[1])+' km · '+bDate(q[0]),...(lo!==q&&q[2]-lo[2]>=3?['Charged from '+Math.round(lo[2])+'%']:[])])};
+  svg.addEventListener('pointermove',move);svg.addEventListener('pointerdown',move);svg.addEventListener('pointerleave',()=>{hideTip();hair.setAttribute('visibility','hidden');dot.setAttribute('visibility','hidden')});
+ }else{
+  const M=battModel(BLOG);let rs=M.good.slice(-40);if(bSort==='dist')rs=rs.slice().sort((a,b)=>a.km-b.km);
+  box.querySelectorAll('text.ax').forEach(t=>t.remove());svg.querySelectorAll('line.gr').forEach(l=>l.remove());
+  if(!rs.length){const e=document.createElement('p');e.className='empty';e.textContent='No ride used 2% or more yet.';box.prepend(e);svg.remove();return}
+  const vmax=Math.max(...rs.map(r=>r.eff)),st=niceStep(vmax,3),top=Math.ceil(vmax/st)*st,yb=v=>T+ph*(1-v/top);
+  for(let v=0;v<=top+1e-9;v+=st){sv('line',{x1:L,x2:W-R,y1:yb(v),y2:yb(v),class:'gr'},svg);sv('text',{x:L-6,y:yb(v)+3,'text-anchor':'end',class:'ax'},svg).textContent=n1(v)}
+  sv('text',{x:L,y:H-6,class:'ax'},svg).textContent=bSort==='dist'?`Shortest ride (${n1(rs[0].km)} km) → longest (${n1(rs[rs.length-1].km)} km)`:'Oldest → newest';
+  svg.setAttribute('aria-label','Kilometres per 10% battery, one column per ride');
+  const slot=pw/rs.length,bw=Math.max(2,Math.min(24,slot-2));
+  rs.forEach((r,i)=>{const x=L+slot*i+(slot-bw)/2,y=yb(r.eff),h=yb(0)-y,rad=Math.min(4,bw/2,h);
+   const p=sv('path',{d:`M${x} ${yb(0)}V${y+rad}Q${x} ${y} ${x+rad} ${y}H${x+bw-rad}Q${x+bw} ${y} ${x+bw} ${y+rad}V${yb(0)}Z`,fill:'var(--ser1)'},svg);
+   const hit=sv('rect',{x:L+slot*i,y:T,width:slot,height:ph,fill:'transparent',tabindex:0},svg);
+   const on=()=>{p.setAttribute('fill-opacity',.75);showTip(x+bw/2,y,[n1(r.eff)+' km per 10%',bDate(r.t0),n1(r.km)+' km · '+Math.round(r.used)+'% used · '+n1(r.wh)+' Wh/km'])},off=()=>{p.removeAttribute('fill-opacity');hideTip()};
+   hit.addEventListener('pointerenter',on);hit.addEventListener('pointerdown',on);hit.addEventListener('focus',on);hit.addEventListener('pointerleave',off);hit.addEventListener('blur',off)});
+  if(M.per10){const ya=yb(M.per10);sv('line',{x1:L,x2:W-R,y1:ya,y2:ya,stroke:'var(--ink)','stroke-width':1,'stroke-dasharray':'0'},svg).setAttribute('opacity',.35);sv('text',{x:W-R,y:ya-4,'text-anchor':'end',class:'ax'},svg).textContent='avg '+n1(M.per10)}
+ }}
+function openBatt(){showBatt=true;BLOG=BLOG||null;battLogPull();render()}
 setTimeout(()=>cowboyPull(false),200);
 setInterval(()=>{if(!document.hidden)cowboyPull(false)},5*60000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(!CBD||!CBD.fetchedAt||Date.now()-CBD.fetchedAt>5*60000))cowboyPull(false)});
@@ -647,7 +727,7 @@ function dockHTML(){const b=bikeState(),B=B_(),i=IDS.indexOf(cur)+1;
  return `<article class="blk"><div class="hd2"><span class="lab">Bike ${String(i).padStart(2,'0')}/${String(IDS.length).padStart(2,'0')}</span><button class="lnkm" data-det>Details ↗</button></div>
   <h2>${esc(B.name)}</h2><span class="lab" style="margin-top:-4px">${esc(B.sub)}</span>
   <div class="brow"><div class="odo"><span class="dm">${Math.round(b.odo)}</span><span class="lab">km</span></div>
-  ${cur==='cowboy'&&cowboyLive()?`<span class="lab stag" title="Mileage and battery from the Cowboy app">${cbBatt()}</span>`:stravaOf(cur)?`<span class="lab stag" title="Distance comes from Strava"><i></i>Strava${SV&&SV.fetchedAt?' · '+agoTxt(SV.fetchedAt):''}</span>`:`<form class="ride" id="ride"><input id="rkm" type="number" inputmode="decimal" min="0" step="0.1" placeholder="+ km" aria-label="Ride distance in km"><button class="btn pri">Log</button></form>`}</div></article>
+  ${cur==='cowboy'&&cowboyLive()?`<button class="lab stag lnkm" data-batt title="Battery history">${cbBatt()}</button>`:stravaOf(cur)?`<span class="lab stag" title="Distance comes from Strava"><i></i>Strava${SV&&SV.fetchedAt?' · '+agoTxt(SV.fetchedAt):''}</span>`:`<form class="ride" id="ride"><input id="rkm" type="number" inputmode="decimal" min="0" step="0.1" placeholder="+ km" aria-label="Ride distance in km"><button class="btn pri">Log</button></form>`}</div></article>
  <article class="blk"><div class="hd2"><span class="lab">Next up</span><span class="lab">${due.length} items</span></div>${due.slice(0,3).map(d=>taskHTML(d[0],b,true)).join('')}</article>`}
 function overviewDock(){const since=ago(30);let km30=0,svc=0,over=0,soon=0;const all=[];
  const cards=IDS.map((id,i)=>{const b=S.bikes[id],B=BIKES[id];const st=b.tasks.map(t=>[t,stat(t,b)]);
@@ -665,6 +745,7 @@ function render(){renderBikes();
  $('#dock').innerHTML=overview?overviewDock():dockHTML();$('#dock').classList.toggle('ov',overview);document.documentElement.classList.toggle('ovw',overview);if(overview)$('#dock').classList.remove('has3');if(rk!=null){$('#rkm').value=rk;$('#rkm').focus()}
  {const dh=$('#dock').offsetHeight;if(dh!==lastDock){lastDock=dh;document.documentElement.style.setProperty('--dock',dh+'px');if(typeof size==='function'){size();if(!selCat)resetView()}}}
  layer('acct',showAcct?acctCard():null,'acct',true);
+ layer('bhist',showBatt?battCard():null,'bhist',true);if(showBatt)drawBatt();
  if(overview){layer('bike',null);layer('cat',null);layer('part',null);renderPins();return}
  const c1=layer('bike',showDet?bikeCard():null,cur,true);
  const c2=layer('cat',selCat?catCard():null,cur+selCat,openCat);
@@ -682,6 +763,11 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!e.t
  if('signout' in t.dataset){lock('');showAcct=false;render();return}
  if(t.dataset.strava){if(canWrite)stravaAct(t.dataset.strava);return}
  if(t.dataset.cowboy){if(canWrite)cowboyAct();return}
+ if('batt' in t.dataset){openBatt();return}
+ if(t.dataset.close==='batt'){showBatt=false;render();return}
+ if(t.dataset.bview){bView=t.dataset.bview;render();return}
+ if(t.dataset.brange!=null){bRange=+t.dataset.brange;render();return}
+ if(t.dataset.bsort){bSort=t.dataset.bsort;render();return}
  if('all' in t.dataset){if(!overview)enterOverview()}
  else if(t.dataset.bike){if(overview||t.dataset.bike!==cur)enterBike(t.dataset.bike)}
  else if(t.dataset.open){const [bid,pid]=t.dataset.open.split('|');enterBike(bid,BIKES[bid].catOf[pid],pid)}
@@ -701,7 +787,7 @@ document.addEventListener('submit',e=>{e.preventDefault();if(e.target.id==='auth
  if(e.target.id==='ride'){const v=parseFloat($('#rkm').value);if(v>0){b.odo+=v;b.log.push({date:today(),km:b.odo,text:'Ride, '+v+' km'});$('#rkm').value='';save();render()}}
  if(e.target.id==='addf'){const n=$('#an').value.trim(),k=+$('#ak').value||0,d=+$('#ad').value||0;if(!n||(!k&&!d)){$('#ak').focus();return}
   b.tasks.push({id:'c'+Date.now(),part:selPart,name:n,everyKm:k,everyDays:d,lastKm:b.odo,lastDate:today()});save();render()}});
-addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(selPart)choose(selCat,null);else if(selCat)choose(null,null);else if(showAcct){showAcct=false;render()}else if(showDet){showDet=false;render()}else if(!overview)enterOverview()});
+addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(selPart)choose(selCat,null);else if(selCat)choose(null,null);else if(showBatt){showBatt=false;render()}else if(showAcct){showAcct=false;render()}else if(showDet){showDet=false;render()}else if(!overview)enterOverview()});
 
 /* ---------- 3D ---------- */
 const canvas=$('#c');
