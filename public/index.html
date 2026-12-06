@@ -935,10 +935,11 @@ R.setAnimationLoop(now=>{for(const t of [...tweens])t.step(performance.now());if
 
 /* ---------- theme + bike lights ---------- */
 const lit={v:0};let dark=false;
+let _glowTex=null;function glowTex(){if(_glowTex)return _glowTex;const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d'),g=x.createRadialGradient(64,64,0,64,64,64);g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.12,'rgba(255,200,190,.9)');g.addColorStop(.3,'rgba(255,80,60,.45)');g.addColorStop(.6,'rgba(255,40,20,.12)');g.addColorStop(1,'rgba(255,0,0,0)');x.fillStyle=g;x.fillRect(0,0,128,128);_glowTex=new THREE.CanvasTexture(c);_glowTex.colorSpace=THREE.SRGBColorSpace;return _glowTex}
 function addLamps(root,grp){const L=[];const find=re=>{const ms=[];root.traverse(o=>{if(o.isMesh&&re.test(o.name||''))ms.push(o)});return ms};
  const box=ms=>{const b=new THREE.Box3();ms.forEach(m=>b.expandByObject(m));return b};
  const head=find(/headlamp.*(diffuser|lens)|knog_blinder_(lens|led|optic)|blinder_·_(led_die|spot_reflector|flood_reflector)/i),ruby=find(/ruby.lens|varia_515_·_lens/i),tail=find(/tail.?light.*(diffuser|lens)/i),leds=find(/level.?led|charge.indicator/i);
- head.forEach(m=>m.userData.glow={c:0xfff2df,i:4});tail.forEach(m=>{m.userData.glow={c:0xff1408,i:1.4,off:new THREE.Color(0xe6e4df),on:new THREE.Color(0xa00a05)};m.material.map=null;m.material.emissiveMap=null;m.material.color.setHex(0xe6e4df);m.material.roughness=.35;m.material.transmission=0;});leds.forEach(m=>m.userData.glow={c:0xd6ffe6,i:1.8});ruby.forEach(m=>{m.userData.glow={c:0xff0c04,i:2.6};m.material.color.setHex(0x3a0302);m.material.roughness=.3});
+ head.forEach(m=>m.userData.glow={c:0xfff2df,i:4});tail.forEach(m=>{m.userData.glow={c:0xff1408,i:2.4,off:new THREE.Color(0xe6e4df),on:new THREE.Color(0xa00a05)};m.material.map=null;m.material.emissiveMap=null;m.material.color.setHex(0xe6e4df);m.material.roughness=.35;m.material.transmission=0;});leds.forEach(m=>m.userData.glow={c:0xd6ffe6,i:1.8});ruby.forEach(m=>{m.userData.glow={c:0xff0c04,i:3.4};m.material.color.setHex(0x3a0302);m.material.roughness=.3});
  if(head.length){const p=box(head).getCenter(new THREE.Vector3()),f=Math.sign(p.x)||1;
   /* a modest 'be seen' lamp: narrow, aimed down, short throw, real shadows */
   const sp=new THREE.SpotLight(0xffefd6,0,3.4,.36,.9,1.7);sp.position.set(p.x+f*.025,p.y,p.z);sp.target.position.set(p.x+f*.95,0,p.z);
@@ -947,10 +948,12 @@ function addLamps(root,grp){const L=[];const find=re=>{const ms=[];root.traverse
   const clip=head.some(m=>/knog|blinder/i.test(m.name)),halo=new THREE.PointLight(0xffefd6,0,clip?.1:.28,2);halo.position.set(p.x+f*(clip?.05:.03),p.y,p.z);grp.add(halo);
   L.push({o:sp,max:14,sh:true},{o:halo,max:.12})}
  if(tail.length||ruby.length){const p=box(tail.concat(ruby)).getCenter(new THREE.Vector3());
-  const soft=!tail.length,pl=new THREE.PointLight(0xff1a0c,0,soft?.32:.75,2);pl.position.copy(p);if(soft)pl.position.x-=.045;grp.add(pl);L.push({o:pl,max:soft?.07:.9})}
+  const soft=!tail.length,pl=new THREE.PointLight(0xff1a0c,0,soft?.32:.75,2);pl.position.copy(p);if(soft)pl.position.x-=.045;grp.add(pl);L.push({o:pl,max:soft?.07:.9});
+  /* the lamp's own glow: an additive halo at the lens, so it reads lit without washing the frame red */
+  const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex(),color:0xff2412,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false,opacity:0,toneMapped:false}));halo.position.copy(p);halo.position.x-=soft?.008:.014;halo.scale.setScalar(soft?.066:.085);halo.renderOrder=5;grp.add(halo);L.push({o:halo,max:soft?.95:.9,op:true})}
  return L}
 function applyLit(){const v=lit.v;
- for(const id in models){const m=models[id];for(const l of m.lamps){l.o.intensity=l.max*v;if(l.sh){const on=v>.02;if(l.o.castShadow!==on)l.o.castShadow=on}}
+ for(const id in models){const m=models[id];for(const l of m.lamps){if(l.op){l.o.material.opacity=l.max*v;l.o.visible=v>.01;continue}l.o.intensity=l.max*v;if(l.sh){const on=v>.02;if(l.o.castShadow!==on)l.o.castShadow=on}}
   m.root.traverse(o=>{if(o.isMesh&&o.userData.glow)paint(o)})}}
 let dotTex=null;
 function dotBg(){const pr=R.getPixelRatio(),w=Math.round(canvas.clientWidth*pr),h=Math.round(canvas.clientHeight*pr);
