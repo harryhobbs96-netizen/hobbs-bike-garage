@@ -54,7 +54,13 @@ h1{margin:0;font:400 27px/1 var(--serif);letter-spacing:-.01em}
 .keyb svg{width:14px;height:14px}.mode svg{width:15px;height:15px}
 .acct{position:relative}.acct .sd{position:absolute;right:6px;top:6px;width:6px;height:6px;border-radius:50%;background:transparent}.acct.on .sd{background:#2fbf71}.acct.err .sd{background:var(--bad)}
 .af{display:grid;gap:8px;margin-top:10px}.af input{width:100%;font-size:16px;padding:9px 12px;border:0;border-radius:10px;background:var(--chip)}
-.af .row{margin-top:2px}.amsg{font-size:12.5px;color:var(--mute);margin:8px 0 0;line-height:1.45}.amsg.bad{color:var(--bad)}
+.af .row{margin-top:2px}
+.sv{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}.sv h3{margin:0 0 2px}
+.smap{display:grid;grid-template-columns:auto 1fr;gap:8px 10px;align-items:center;margin-top:10px;font-size:13px}
+.smap select{width:100%;font:inherit;font-size:16px;padding:7px 10px;border:0;border-radius:10px;background:var(--chip);color:inherit;-webkit-appearance:none;appearance:none}
+.stag{display:inline-flex;align-items:center;gap:6px}.stag i{width:7px;height:7px;border-radius:50%;background:#fc4c02;display:inline-block}
+.wear{margin:10px 0 4px}.wear .wr{display:flex;justify-content:space-between;gap:10px;font-size:13px;margin-top:8px}.wear .wr b{font-weight:500}
+.amsg{font-size:12.5px;color:var(--mute);margin:8px 0 0;line-height:1.45}.amsg.bad{color:var(--bad)}
 .mode .sun{display:none}:root.dk .mode .sun{display:block}:root.dk .mode .moon{display:none}
 .legend{position:fixed;left:50%;transform:translateX(-50%);top:58px;z-index:5;display:flex;flex-wrap:wrap;justify-content:center;gap:4px;width:min(760px,calc(100vw - 32px))}
 .lg{display:flex;align-items:center;gap:6px;min-height:26px;padding:2px 10px 2px 8px;border:0;border-radius:999px;background:var(--card);font:10.5px var(--mono);letter-spacing:.05em;text-transform:uppercase;color:var(--ink);white-space:nowrap;animation:in .3s both}
@@ -427,7 +433,12 @@ function migrate5(s){if((s.v||1)>=5)return s;const c=s.bikes.canyon,B=BIKES.cany
   B.tasks.forEach((t,i)=>{if((t[0]==='light'||t[0]==='computer')&&!have.has(t[0]+'|'+t[1].toLowerCase()))c.tasks.push({...mkTask({odo:c.odo},t,i),id:'n'+i})});
   for(const [k,v] of B.details)if(!c.details.some(r=>r[0]===k)){const at=c.details.findIndex(r=>r[0]==='Serial no.');c.details.splice(at<0?c.details.length:at,0,[k,v])}}
  s.v=5;return s}
-function migrate4(s){return migrate5(migrate4a(s))}
+// v6: wear items. Pads and rotors get a replacement life in km, so distance wears them down like the chain, tyres and belt.
+const WEAR6={canyon:[['brakes','Replace brake pads',2500],['brakes','Replace rotors',15000]],cowboy:[['pads','Replace brake pads',1500],['rotors','Replace rotors',8000]]};
+function migrate6(s){if((s.v||1)>=6)return s;for(const id in WEAR6){const b=s.bikes[id];if(!b)continue;
+  WEAR6[id].forEach(([part,name,k],i)=>{if(!b.tasks.some(t=>t.part===part&&t.name.toLowerCase()===name.toLowerCase()))b.tasks.push({id:'w'+i,part,name,everyKm:k,everyDays:0,lastKm:b.odo,lastDate:today()})})}
+ s.v=6;return s}
+function migrate4(s){return migrate6(migrate5(migrate4a(s)))}
 function migrate4a(s){if((s.v||1)>=4)return s;for(const id in s.bikes){const b=s.bikes[id];for(const t of b.tasks)if(t.lastKm>b.odo)t.lastKm=b.odo}s.v=4;return s}
 function migrate3(s){if((s.v||1)>=3)return s;const c=s.bikes.canyon;if(c){for(const r of c.details){if(r[0]==='Wheels'&&r[1]==='DT Swiss 240 hubs')r[1]='DT Swiss ERC 1600 Dicut';if(r[0]==='Tyres'&&r[1]==='')r[1]='Schwalbe Pro One Evo TLE, 32 mm'}}s.v=3;return s}
 
@@ -436,7 +447,7 @@ const SNAP={"bikes":{"canyon":{"details":[["Model","Endurace CF SLX 8 Di2"],["Ye
 const PRIVATE=new Set(['Serial no.','Bought']);
 let S;try{S=JSON.parse(localStorage.getItem('garage-v1'))}catch(e){}
 if(!S||!S.bikes)S=JSON.parse(JSON.stringify(SNAP));S=migrate4(migrate3(migrate(S)));
-let saveT=null,syncMsg='',canWrite=false,pushing=false,dirty=false,lastAt=null,showAcct=false,acctMsg='',acctBad=false,acctBusy=false;
+let SV=null,svBusy=false,svMsg='',saveT=null,syncMsg='',canWrite=false,pushing=false,dirty=false,lastAt=null,showAcct=false,acctMsg='',acctBad=false,acctBusy=false;
 const API='api/state';
 let KEYV=null;try{KEYV=localStorage.getItem('garage-key')}catch(e){}
 const hdr=()=>KEYV?{'x-garage-key':KEYV}:{};
@@ -453,7 +464,7 @@ async function pull(){try{const r=await fetch(API,{headers:hdr(),cache:'no-store
   if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();setEditor(j.editor);
   if(dirty&&canWrite){push();return}
   const typing=document.activeElement&&document.activeElement.closest&&document.activeElement.closest('form');
-  if(!typing&&j.updatedAt!==lastAt&&j.state&&j.state.bikes){lastAt=j.updatedAt;S=migrate4(migrate3(migrate(j.state)));if(canWrite){try{localStorage.setItem('garage-v1',JSON.stringify(S))}catch(e){}}render()}
+  if(!typing&&j.updatedAt!==lastAt&&j.state&&j.state.bikes){lastAt=j.updatedAt;S=migrate4(migrate3(migrate(j.state)));if(canWrite){try{localStorage.setItem('garage-v1',JSON.stringify(S))}catch(e){}}applyStrava(true);render()}
   setNote(canWrite?'Synced':'')}
  catch(e){setNote('Offline, showing the last copy on this device',true)}}
 function lock(msg){KEYV=null;try{localStorage.removeItem('garage-key');localStorage.removeItem('garage-v1')}catch(e){}setEditor(false);dirty=false;lastAt=null;acctMsg=msg||'';acctBad=!!msg;S=migrate4(migrate3(migrate(JSON.parse(JSON.stringify(SNAP)))));render();pull()}
@@ -463,8 +474,55 @@ setTimeout(pull,0);
 setInterval(()=>{if(!document.hidden)pull()},8000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)pull()});
 addEventListener('online',()=>pull());
+/* ---------- Strava ---------- */
+// Linked bikes take their distance from Strava. odo = baseOdo + (Strava km - baseKm), so rides logged before the link,
+// or an odometer edited by hand, are kept and only new Strava distance is added.
+const SAPI='api/strava/';
+const stravaOf=id=>S.strava&&S.strava.map&&S.strava.map[id]&&S.strava.map[id].id?S.strava.map[id]:null;
+const agoTxt=t=>{const m=Math.round((Date.now()-t)/60000);return m<1?'just now':m<60?m+' min ago':Math.round(m/60)+' h ago'};
+const GUESS={canyon:/canyon|endurace/i,cowboy:/cowboy|cruiser/i};
+function linkBike(id,sid){S.strava=S.strava||{map:{}};S.strava.map=S.strava.map||{};const b=S.bikes[id];
+ if(!sid){delete S.strava.map[id];return}
+ const sb=SV&&SV.bikes&&SV.bikes.find(x=>x.id===sid);if(!sb)return;
+ // start from whichever is further along: the garage odometer or Strava's total for this bike
+ const start=Math.max(b.odo,sb.km);if(start>b.odo+.05){b.log.push({date:today(),km:start,text:'Odometer set from Strava, '+km(start)});b.odo=start}
+ S.strava.map[id]={id:sid,baseKm:sb.km,baseOdo:b.odo}}
+function applyStrava(quiet){if(!SV||!SV.connected||!SV.bikes)return false;let ch=false;
+ if(canWrite){const used=new Set(Object.values((S.strava&&S.strava.map)||{}).map(m=>m.id));
+  if(!S.strava||!S.strava.auto){for(const id of IDS){if(stravaOf(id))continue;const sb=SV.bikes.find(x=>!x.retired&&!used.has(x.id)&&GUESS[id]&&GUESS[id].test(x.name));if(sb){linkBike(id,sb.id);used.add(sb.id);ch=true}}
+   if(SV.bikes.length){S.strava=S.strava||{map:{}};if(!S.strava.auto){S.strava.auto=true;ch=true}}}}
+ for(const id of IDS){const m=stravaOf(id);if(!m)continue;const sb=SV.bikes.find(x=>x.id===m.id);if(!sb)continue;const b=S.bikes[id];
+  const target=Math.round((m.baseOdo+sb.km-m.baseKm)*10)/10;
+  if(target>b.odo+.05){const d=Math.round((target-b.odo)*10)/10;b.odo=target;if(canWrite)b.log.push({date:today(),km:b.odo,text:'Ride, '+d+' km (Strava)'});ch=true}}
+ if(ch&&canWrite)save();if(ch&&!quiet)render();return ch}
+async function stravaPull(fresh){try{const r=await fetch(SAPI+'bikes'+(fresh?'?fresh=1':''),{headers:hdr(),cache:'no-store'});if(!r.ok)return;SV=await r.json();
+  if(!applyStrava())render()}catch(e){}}
+function stravaCard(){let h=`<div class="sv"><h3>Strava</h3>`;
+ if(!SV)return h+`<p class="amsg">Checking Strava…</p></div>`;
+ if(SV.configured===false)return h+`<p class="amsg">Strava isn't set up on the server yet. Add STRAVA_CLIENT_ID and STRAVA_CLIENT_SECRET to the site's environment variables in Netlify, then come back here.</p></div>`;
+ if(!SV.connected)return h+`<p class="amsg">Connect your Strava account and each bike's distance will come from your Strava gear, so chain, tyre, pad and belt wear count down on their own.</p>${SV.error||svMsg?`<p class="amsg bad">${esc(SV.error||svMsg)}</p>`:''}<div class="row"><button class="btn pri" data-strava="connect" ${svBusy?'disabled':''}>Connect Strava</button></div></div>`;
+ const opts=sel=>`<option value="">Not linked</option>`+SV.bikes.map(x=>`<option value="${esc(x.id)}" ${x.id===sel?'selected':''}>${esc(x.name)}${x.retired?' (retired)':''}</option>`).join('');
+ return h+`<p class="amsg">Connected${SV.athlete?' as '+esc(SV.athlete):''}${SV.fetchedAt?' · updated '+agoTxt(SV.fetchedAt):''}.${SV.bikes.length?'':' No bikes on this Strava account yet: add them under Settings, My Gear.'}</p>
+ ${SV.error||svMsg?`<p class="amsg bad">${esc(SV.error||svMsg)}</p>`:''}
+ <div class="smap">${IDS.map(id=>{const m=stravaOf(id);return `<label for="sm-${id}">${esc(BIKES[id].name)}</label><select id="sm-${id}" data-smap="${id}">${opts(m&&m.id)}</select>`}).join('')}</div>
+ <div class="row"><button class="btn" data-strava="sync" ${svBusy?'disabled':''}>Sync now</button><button class="btn" data-strava="off" ${svBusy?'disabled':''}>Disconnect</button></div></div>`}
+async function stravaAct(a){svBusy=true;svMsg='';render();
+ try{if(a==='sync'){await stravaPull(true)}
+  else if(a==='connect'){const r=await fetch(SAPI+'start',{method:'POST',headers:hdr()});const j=await r.json().catch(()=>({}));if(!r.ok||!j.url)throw new Error(j.error||'Could not start the Strava link');location.href=j.url;return}
+  else if(a==='off'){const r=await fetch(SAPI+'disconnect',{method:'POST',headers:hdr()});if(!r.ok)throw new Error('Could not disconnect');S.strava={map:{}};save();SV={connected:false,configured:true}}}
+ catch(e){svMsg=e.message||'Strava is not reachable right now'}
+ svBusy=false;render()}
+document.addEventListener('change',e=>{const t=e.target;if(!t.dataset||!t.dataset.smap||!canWrite)return;const id=t.dataset.smap,sid=t.value;
+ if(sid)for(const k of IDS){const m=stravaOf(k);if(k!==id&&m&&m.id===sid)delete S.strava.map[k]}
+ linkBike(id,sid);applyStrava(true);save();render()});
+{const q=new URLSearchParams(location.search).get('strava');if(q){history.replaceState(null,'',location.pathname);
+  svMsg={connected:'',cancelled:'Strava link cancelled.',expired:'That link expired. Try Connect again.',noscope:'Strava needs permission to see your gear. Connect again and leave "View data about your private activities" and profile access ticked.',failed:'Strava did not accept the link. Try again.'}[q]??'';
+  showAcct=true;setTimeout(()=>stravaPull(true),0)}}
+setTimeout(()=>stravaPull(false),300);
+setInterval(()=>{if(!document.hidden)stravaPull(false)},15*60000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(!SV||!SV.fetchedAt||Date.now()-SV.fetchedAt>10*60000))stravaPull(false)});
 function acctCard(){const head=`<div class="hd"><div><h2>Editing</h2><p class="sub">${canWrite?'Unlocked on this device · sync on':'Locked · read only'}</p></div><button class="ic" data-close="acct" aria-label="Close">${IC.x}</button></div>`;
- if(canWrite)return head+`<p class="amsg ${/Not|Offline/.test(syncMsg)?'bad':''}">${esc(syncMsg||'Synced')}</p><p class="amsg">Changes here reach your other unlocked devices within about ten seconds.</p><div class="row"><button class="btn" data-signout>Lock this device</button></div>`;
+ if(canWrite)return head+`<p class="amsg ${/Not|Offline/.test(syncMsg)?'bad':''}">${esc(syncMsg||'Synced')}</p><p class="amsg">Changes here reach your other unlocked devices within about ten seconds.</p><div class="row"><button class="btn" data-signout>Lock this device</button></div>`+stravaCard();
  return head+`<p class="amsg">Enter your garage passcode to edit and sync between your Mac and iPhone. You only need to do this once per device.</p>
  <form class="af" id="authf"><input id="apw" type="password" autocomplete="current-password" required minlength="8" placeholder="Passcode" aria-label="Passcode" autocapitalize="characters" spellcheck="false">
  <div class="row"><button class="btn pri" ${acctBusy?'disabled':''}>Unlock</button></div></form>
@@ -486,6 +544,9 @@ function stat(t,b){const r=[];let kmL=null,dL=null;
 function left(s){const a=[];
  if(s.kmL!==null)a.push(s.kmL<0?km(-s.kmL)+' over':km(s.kmL)+' left');
  if(s.dL!==null)a.push(s.dL<0?(-s.dL)+' d over':s.dL===0?'due today':s.dL+' d left');return a.join(' · ')}
+// wear: every "Replace ..." item with a km life is a part that distance wears out
+const wearItems=(b,pid)=>b.tasks.filter(t=>t.everyKm&&/^replace /i.test(t.name)&&(!pid||t.part===pid)).map(t=>{const used=Math.max(0,b.odo-Math.min(t.lastKm,b.odo)),f=used/t.everyKm;return{t,used,f,cls:f>=1?'over':f>=.8?'soon':'ok',what:t.name.replace(/^replace /i,'')}});
+const wearRow=w=>`<div class="wr"><span>${esc(w.what[0].toUpperCase()+w.what.slice(1))}</span><span class="tl ${w.cls}">${km(w.used)} of ${km(w.t.everyKm)} · <b>${Math.round(w.f*100)}%</b></span></div><div class="bar"><i class="${w.cls}" style="width:${Math.min(100,w.f*100).toFixed(1)}%"></i></div>`;
 const worst=(tasks,b)=>tasks.reduce((w,t)=>{const c=stat(t,b).cls;return c==='over'||w==='over'?'over':c==='soon'||w==='soon'?'soon':'ok'},'ok');
 
 /* ---------- UI ---------- */
@@ -516,6 +577,7 @@ function bikeCard(){const b=bikeState(),B=B_();
  return `<div class="hd"><div><h2>${esc(B.name)}</h2><p class="sub">${esc(B.sub)} · ${km(b.odo)}${nOver?` · <b class="over">${nOver} overdue</b>`:''}${nSoon?` · <b class="soon">${nSoon} soon</b>`:''}${!nOver&&!nSoon?' · all good':''}</p></div>
  <button class="ic" data-close="bike" aria-label="Close details">${IC.x}</button></div>
  <h3>Next up</h3>${due.slice(0,6).map(d=>taskHTML(d[0],b,true)).join('')}
+ ${(()=>{const w=wearItems(b).sort((x,y)=>y.f-x.f);return w.length?`<h3>Wear</h3><p class="amsg" style="margin:0">Distance on each part since it was last replaced${stravaOf(cur)?', counted from Strava':''}.</p><div class="wear">${w.map(wearRow).join('')}</div>`:''})()}
  <div class="more"><h3>Parts by category</h3><div class="cats">${B.cats.map(c=>{const ts=catTasks(c.id,b),w=worst(ts,b);return `<button class="prow" data-cat="${c.id}"><span class="dot ${w}"></span><span class="pn">${esc(c.name)}</span><span class="tl">${c.parts.length} parts</span></button>`}).join('')}</div>
  <h3>Details</h3><dl>${b.details.map((r,i)=>(!canWrite&&PRIVATE.has(r[0]))?'':`<dt>${esc(r[0])}</dt><dd>${editing?`<input data-det="${i}" value="${esc(r[1])}" aria-label="${esc(r[0])}">`:esc(r[1]||'—')}</dd>`).join('')}
  ${editing?`<dt>Odometer</dt><dd><input data-odo type="number" value="${Math.round(b.odo)}" aria-label="Odometer km"></dd>`:''}</dl>
@@ -537,6 +599,7 @@ function partCard(){const b=bikeState(),B=B_(),p=B.part[selPart];const ts=partTa
  <div class="hb"><button class="ic exp" data-exp="part" aria-expanded="${openPart}" aria-label="${openPart?'Show less':'Show more'}">${IC.chev}</button></div></div>
  ${p.note||where?`<p class="note2">${esc(p.note)}${where?`<small>${where}</small>`:''}</p>`:''}
  ${spareHTML(selPart)}
+ ${(()=>{const w=wearItems(b,selPart);return w.length?`<div class="wear">${w.map(wearRow).join('')}</div>`:''})()}
  <div>${ts.length?ts.map(t=>taskHTML(t,b,false)).join(''):'<p class="empty">No service items yet.</p>'}</div>
  <div class="more addh"><h3>Add a service item</h3><form class="f" id="addf"><div><label for="an">Name</label><input id="an" required placeholder="e.g. Replace pads"></div><div><label for="ak">Every km</label><input id="ak" type="number" min="0" placeholder="—"></div><div><label for="ad">Every days</label><input id="ad" type="number" min="0" placeholder="—"></div><div class="row" style="grid-column:1/-1;margin:0"><button class="btn pri">Add item</button></div></form></div>`}
 function layer(cls,html,key,open){const st=$('#stack');let c=st.querySelector('.card.'+cls);
@@ -555,7 +618,7 @@ function dockHTML(){const b=bikeState(),B=B_(),i=IDS.indexOf(cur)+1;
  return `<article class="blk"><div class="hd2"><span class="lab">Bike ${String(i).padStart(2,'0')}/${String(IDS.length).padStart(2,'0')}</span><button class="lnkm" data-det>Details ↗</button></div>
   <h2>${esc(B.name)}</h2><span class="lab" style="margin-top:-4px">${esc(B.sub)}</span>
   <div class="brow"><div class="odo"><span class="dm">${Math.round(b.odo)}</span><span class="lab">km</span></div>
-  <form class="ride" id="ride"><input id="rkm" type="number" inputmode="decimal" min="0" step="0.1" placeholder="+ km" aria-label="Ride distance in km"><button class="btn pri">Log</button></form></div></article>
+  ${stravaOf(cur)?`<span class="lab stag" title="Distance comes from Strava"><i></i>Strava${SV&&SV.fetchedAt?' · '+agoTxt(SV.fetchedAt):''}</span>`:`<form class="ride" id="ride"><input id="rkm" type="number" inputmode="decimal" min="0" step="0.1" placeholder="+ km" aria-label="Ride distance in km"><button class="btn pri">Log</button></form>`}</div></article>
  <article class="blk"><div class="hd2"><span class="lab">Next up</span><span class="lab">${due.length} items</span></div>${due.slice(0,3).map(d=>taskHTML(d[0],b,true)).join('')}</article>`}
 function overviewDock(){const since=ago(30);let km30=0,svc=0,over=0,soon=0;const all=[];
  const cards=IDS.map((id,i)=>{const b=S.bikes[id],B=BIKES[id];const st=b.tasks.map(t=>[t,stat(t,b)]);
@@ -588,6 +651,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!e.t
  if(t.id==='acct'){showAcct=!showAcct;acctMsg='';render();return}
  if(t.dataset.close==='acct'){showAcct=false;render();return}
  if('signout' in t.dataset){lock('');showAcct=false;render();return}
+ if(t.dataset.strava){if(canWrite)stravaAct(t.dataset.strava);return}
  if('all' in t.dataset){if(!overview)enterOverview()}
  else if(t.dataset.bike){if(overview||t.dataset.bike!==cur)enterBike(t.dataset.bike)}
  else if(t.dataset.open){const [bid,pid]=t.dataset.open.split('|');enterBike(bid,BIKES[bid].catOf[pid],pid)}
@@ -602,7 +666,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!e.t
  else if(t.id==='keyb'){keyOn=!keyOn;applyView();render()}
  else if(t.dataset.done){const k=b.tasks.find(x=>x.id===t.dataset.done);if(k){k.lastKm=b.odo;k.lastDate=today();b.log.push({date:today(),km:b.odo,text:k.name});save();render()}}
  else if(t.dataset.del){b.tasks=b.tasks.filter(x=>x.id!==t.dataset.del);save();render()}
- else if('edit' in t.dataset){if(editing){document.querySelectorAll('[data-det]').forEach(i=>b.details[+i.dataset.det][1]=i.value.trim());const o=document.querySelector('[data-odo]');if(o&&o.value!==''&&isFinite(+o.value)){b.odo=Math.max(0,+o.value);b.tasks.forEach(t=>{if(t.lastKm>b.odo)t.lastKm=b.odo})}save()}editing=!editing;if(editing)openBike=true;render()}});
+ else if('edit' in t.dataset){if(editing){document.querySelectorAll('[data-det]').forEach(i=>b.details[+i.dataset.det][1]=i.value.trim());const o=document.querySelector('[data-odo]');if(o&&o.value!==''&&isFinite(+o.value)){const nv=Math.max(0,+o.value),m=stravaOf(cur);if(m)m.baseOdo+=nv-b.odo;b.odo=nv;b.tasks.forEach(t=>{if(t.lastKm>b.odo)t.lastKm=b.odo})}save()}editing=!editing;if(editing)openBike=true;render()}});
 document.addEventListener('submit',e=>{e.preventDefault();if(e.target.id==='authf'){doAuth();return}if(!canWrite)return;const b=bikeState();
  if(e.target.id==='ride'){const v=parseFloat($('#rkm').value);if(v>0){b.odo+=v;b.log.push({date:today(),km:b.odo,text:'Ride, '+v+' km'});$('#rkm').value='';save();render()}}
  if(e.target.id==='addf'){const n=$('#an').value.trim(),k=+$('#ak').value||0,d=+$('#ad').value||0;if(!n||(!k&&!d)){$('#ak').focus();return}
