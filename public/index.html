@@ -511,7 +511,10 @@ function cowboyCard(){let h=`<div class="sv"><h3>Cowboy app</h3>`;
  if(!CBD.configured)return h+`<p class="amsg">Not set up yet. Add COWBOY_EMAIL and COWBOY_PASSWORD (your Cowboy app login) to the site's environment variables in Netlify, then deploy. Mileage and battery then come straight from the bike.</p></div>`;
  return h+`<p class="amsg">${CBD.connected?`Reading mileage and battery from your Cowboy${CBD.fetchedAt?' · updated '+agoTxt(CBD.fetchedAt):''}.`:'Not connected.'}</p>
  ${CBD.error?`<p class="amsg bad">${esc(CBD.error)}</p>`:''}${distPicker()}<div class="row"><button class="btn" data-cowboy="sync" ${cbBusy?'disabled':''}>Sync now</button></div></div>`}
-function distPicker(){const ch=distChoices();if(ch.length<2)return '';const cur=S.cowboyDist&&ch.some(x=>x[0]===S.cowboyDist)?S.cowboyDist:'bike: total_distance';
+function distPicker(){let ch=distChoices();if(!ch.length&&CBD&&CBD.km!=null)ch=[['bike: total_distance',CBD.km]];if(!ch.length)return '';
+ const cur=S.cowboyDist&&ch.some(x=>x[0]===S.cowboyDist)?S.cowboyDist:'bike: total_distance';
+ if(ch.length<2)return `<div class="dpick" style="margin-top:12px"><label style="grid-template-columns:1fr auto;cursor:default"><span>Bike's odometer (what the garage shows)</span><b>${Math.floor(ch[0][1]).toLocaleString('en-GB')} km</b></label></div>
+ <p class="amsg" style="margin-top:6px">Cowboy hasn't sent a trip total yet. Press Sync now to fetch it; if it differs, you can pick the one the Cowboy app shows here.</p>`;
  const name=k=>k==='bike: total_distance'?"Bike's odometer":/^trip stats/.test(k)?'Trip total ('+k.replace(/^trip stats: /,'').replace(/[._]/g,' ')+')':k.replace(/^bike: /,'').replace(/_/g,' ');
  return `<p class="amsg" style="margin-top:12px">Cowboy reports more than one total. Pick the one the Cowboy app shows and the garage will follow it.</p>
  <div class="dpick">${ch.map(([k,v])=>`<label><input type="radio" name="cbdist" value="${esc(k)}" ${k===cur?'checked':''}><span>${esc(name(k))}</span><b>${Math.floor(v).toLocaleString('en-GB')} km</b></label>`).join('')}</div>`}

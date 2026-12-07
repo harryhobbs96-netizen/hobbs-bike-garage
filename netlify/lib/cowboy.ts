@@ -91,9 +91,13 @@ export async function readBike(force = false): Promise<Reading> {
   let tripsAt = prev?.tripsAt || 0, tripsKm = prev?.tripsKm ?? null
   if (out.km != null && (out.km !== tripsKm || Date.now() - tripsAt > TRIPS_EVERY_MS)) {
     try { await pullTrips(sess!); tripsAt = Date.now(); tripsKm = out.km } catch {}
-    try { const st = await fetch(`${BASE}/trips/metrics/stats`, { headers: authHeaders(sess!) }); if (st.ok) await s.setJSON(ALT, distances(await st.json(), "trip stats")) } catch {}
   }
-  const statsDist = ((await s.get(ALT, { type: "json" })) as Dist[] | null) || []
+  // trip statistics: fetched with the trips, the first time, and whenever the owner presses Sync now
+  let statsDist = (await s.get(ALT, { type: "json" })) as Dist[] | null
+  if (!statsDist || force || tripsAt === Date.now()) {
+    try { const st = await fetch(`${BASE}/trips/metrics/stats`, { headers: authHeaders(sess!) }); if (st.ok) { statsDist = distances(await st.json(), "trip stats"); await s.setJSON(ALT, statsDist) } } catch {}
+  }
+  statsDist = statsDist || []
   out.dist = [...distances(bike, "bike"), ...statsDist]
   await s.setJSON(CACHE, { ...out, tripsAt, tripsKm })
   await logPoint(out)
