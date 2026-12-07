@@ -67,8 +67,6 @@ h1{margin:0;font:400 27px/1 var(--serif);letter-spacing:-.01em}
 .btip{position:absolute;pointer-events:none;background:var(--card2);box-shadow:0 6px 20px rgba(0,0,0,.18);border-radius:10px;padding:7px 9px;font-size:12px;line-height:1.35;white-space:nowrap;transform:translate(-50%,-100%);display:none;z-index:2}.btip b{font-size:14px;font-weight:600;display:block}
 .brides{margin-top:10px}.brides li{display:grid;grid-template-columns:1fr auto auto auto;gap:12px;font-size:12.5px;padding:7px 0;border-top:1px solid var(--line)}.brides{list-style:none;padding:0}.brides span:not(:first-child){text-align:right;font-variant-numeric:tabular-nums}
 :root{--bgo:#006c10;--blo:#ef5350}:root.dk{--bgo:#1fb030;--blo:#cf3030}
-.lnk{border:0;background:none;padding:0;font:inherit;color:var(--ink);text-decoration:underline;cursor:pointer}
-#cbmatch .row{display:flex;gap:8px}
 .dpick{display:grid;gap:6px;margin-top:8px}.dpick label{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px;padding:8px 10px;border-radius:10px;background:var(--chip);font-size:13px;cursor:pointer}.dpick b{font-weight:500;font-variant-numeric:tabular-nums}.dpick input{accent-color:var(--ink);margin:0}
 .cbx{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0 6px;padding:12px;border-radius:12px;background:var(--chip)}.cbx div{display:flex;flex-direction:column;gap:2px}.cbx .dm{font-size:22px}
 .stag{display:inline-flex;align-items:center;gap:6px}.stag>i{width:7px;height:7px;border-radius:50%;background:#fc4c02;display:inline-block}
@@ -503,7 +501,7 @@ function cowboyKm(){const want=S.cowboyDist,d=CBD&&CBD.dist;if(want&&Array.isArr
 function distChoices(){const d=CBD&&Array.isArray(CBD.dist)?CBD.dist:[],ref=CBD&&CBD.km;if(!ref)return [];return d.filter(x=>x[1]>ref*.7&&x[1]<ref*1.3)}
 function applyCowboy(quiet){if(!cowboyLive())return false;const b=S.bikes.cowboy;let ch=false;
  if(stravaOf('cowboy')){delete S.strava.map.cowboy;ch=true}
- const k=Math.round((cowboyKm()-(+S.cowboyOffset||0))*10)/10;
+ const k=Math.round(cowboyKm()*10)/10;
  if(k>b.odo+.05){const d=Math.round((k-b.odo)*10)/10;b.odo=k;if(canWrite)b.log.push({date:today(),km:k,text:'Ride, '+d+' km (Cowboy)'});ch=true}
  else if(k<b.odo-.05){b.odo=k;b.tasks.forEach(t=>{if(t.lastKm>k)t.lastKm=k});ch=true}
  if(ch&&canWrite)save();if(ch&&!quiet)render();return ch}
@@ -513,13 +511,7 @@ function cowboyCard(){let h=`<div class="sv"><h3>Cowboy app</h3>`;
  if(!CBD.configured)return h+`<p class="amsg">Not set up yet. Add COWBOY_EMAIL and COWBOY_PASSWORD (your Cowboy app login) to the site's environment variables in Netlify, then deploy. Mileage and battery then come straight from the bike.</p></div>`;
  return h+`<p class="amsg">${CBD.connected?`Reading mileage and battery from your Cowboy${CBD.fetchedAt?' · updated '+agoTxt(CBD.fetchedAt):''}.`:'Not connected.'}</p>
  ${CBD.error?`<p class="amsg bad">${esc(CBD.error)}</p>`:''}${distPicker()}<div class="row"><button class="btn" data-cowboy="sync" ${cbBusy?'disabled':''}>Sync now</button></div></div>`}
-// Match the Cowboy app: the owner types the app's figure once; the gap to Cowboy's reported total is kept as an
-// offset, so the garage reads the same as the app and still counts every new kilometre from the bike.
-function matchCard(){const off=+S.cowboyOffset||0,raw=CBD&&CBD.km!=null?cowboyKm():null;if(raw==null)return '';
- return `<form class="af" id="cbmatch" style="margin-top:12px"><p class="amsg" style="margin:0">${off?`Matched to the Cowboy app: the garage reads ${Math.floor(raw-off).toLocaleString('en-GB')} km (Cowboy's total minus ${n1(off)} km). <button type="button" class="lnk" data-cbunmatch>Undo</button>`:'Garage different from the Cowboy app? Enter what the app shows and the garage will match it.'}</p>
- <div class="row" style="margin-top:6px"><input id="cbm" type="number" inputmode="decimal" step="0.1" min="0" placeholder="km in the Cowboy app" aria-label="Kilometres the Cowboy app shows" style="flex:1"><button class="btn">Match</button></div></form>`}
-function distPicker(){return distList()+matchCard()}
-function distList(){let ch=distChoices();if(!ch.length&&CBD&&CBD.km!=null)ch=[['bike: total_distance',CBD.km]];if(!ch.length)return '';
+function distPicker(){let ch=distChoices();if(!ch.length&&CBD&&CBD.km!=null)ch=[['bike: total_distance',CBD.km]];if(!ch.length)return '';
  const cur=S.cowboyDist&&ch.some(x=>x[0]===S.cowboyDist)?S.cowboyDist:'bike: total_distance';
  if(ch.length<2)return `<div class="dpick" style="margin-top:12px"><label style="grid-template-columns:1fr auto;cursor:default"><span>Bike's odometer (what the garage shows)</span><b>${Math.floor(ch[0][1]).toLocaleString('en-GB')} km</b></label></div>
  <p class="amsg" style="margin-top:6px">Cowboy hasn't sent a trip total yet. Press Sync now to fetch it; if it differs, you can pick the one the Cowboy app shows here.</p>`;
@@ -664,7 +656,7 @@ async function stravaAct(a){svBusy=true;svMsg='';render();
   else if(a==='off'){const r=await fetch(SAPI+'disconnect',{method:'POST',headers:hdr()});if(!r.ok)throw new Error('Could not disconnect');S.strava={map:{}};save();SV={connected:false,configured:true}}}
  catch(e){svMsg=e.message||'Strava is not reachable right now'}
  svBusy=false;render()}
-document.addEventListener('change',e=>{const t=e.target;if(t.name==='cbdist'&&canWrite){S.cowboyDist=t.value;S.cowboyOffset=0;applyCowboy(true);save();render();return}if(!t.dataset||!t.dataset.smap||!canWrite)return;const id=t.dataset.smap,sid=t.value;
+document.addEventListener('change',e=>{const t=e.target;if(t.name==='cbdist'&&canWrite){S.cowboyDist=t.value;applyCowboy(true);save();render();return}if(!t.dataset||!t.dataset.smap||!canWrite)return;const id=t.dataset.smap,sid=t.value;
  if(sid)for(const k of IDS){const m=stravaOf(k);if(k!==id&&m&&m.id===sid)delete S.strava.map[k]}
  linkBike(id,sid);applyStrava(true);save();render()});
 {const q=new URLSearchParams(location.search).get('strava');if(q){history.replaceState(null,'',location.pathname);
@@ -807,7 +799,6 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!e.t
  if('signout' in t.dataset){lock('');showAcct=false;render();return}
  if(t.dataset.strava){if(canWrite)stravaAct(t.dataset.strava);return}
  if(t.dataset.cowboy){if(canWrite)cowboyAct();return}
- if('cbunmatch' in t.dataset){if(canWrite){S.cowboyOffset=0;applyCowboy(true);save();render()}return}
  if('batt' in t.dataset){openBatt();return}
  if(t.dataset.close==='batt'){showBatt=false;render();return}
  if(t.dataset.bview){bView=t.dataset.bview;render();return}
@@ -828,9 +819,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!e.t
  else if(t.dataset.done){const k=b.tasks.find(x=>x.id===t.dataset.done);if(k){k.lastKm=b.odo;k.lastDate=today();b.log.push({date:today(),km:b.odo,text:k.name});save();render()}}
  else if(t.dataset.del){b.tasks=b.tasks.filter(x=>x.id!==t.dataset.del);save();render()}
  else if('edit' in t.dataset){if(editing){document.querySelectorAll('[data-det]').forEach(i=>b.details[+i.dataset.det][1]=i.value.trim());const o=document.querySelector('[data-odo]');if(o&&o.value!==''&&isFinite(+o.value)){const nv=Math.max(0,+o.value),m=cur==='cowboy'&&cowboyLive()?null:stravaOf(cur);if(m)m.baseOdo+=nv-b.odo;b.odo=nv;b.tasks.forEach(t=>{if(t.lastKm>b.odo)t.lastKm=b.odo})}save()}editing=!editing;if(editing)openBike=true;render()}});
-document.addEventListener('submit',e=>{e.preventDefault();if(e.target.id==='authf'){doAuth();return}if(!canWrite)return;
- if(e.target.id==='cbmatch'){const v=parseFloat($('#cbm').value);if(v>0&&cowboyLive()){S.cowboyOffset=Math.round((cowboyKm()-v)*10)/10;applyCowboy(true);save();render()}return}
- const b=bikeState();
+document.addEventListener('submit',e=>{e.preventDefault();if(e.target.id==='authf'){doAuth();return}if(!canWrite)return;const b=bikeState();
  if(e.target.id==='ride'){const v=parseFloat($('#rkm').value);if(v>0){b.odo+=v;b.log.push({date:today(),km:b.odo,text:'Ride, '+v+' km'});$('#rkm').value='';save();render()}}
  if(e.target.id==='addf'){const n=$('#an').value.trim(),k=+$('#ak').value||0,d=+$('#ad').value||0;if(!n||(!k&&!d)){$('#ak').focus();return}
   b.tasks.push({id:'c'+Date.now(),part:selPart,name:n,everyKm:k,everyDays:d,lastKm:b.odo,lastDate:today()});save();render()}});
