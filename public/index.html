@@ -1110,8 +1110,8 @@ function applyView(){const fs=overview?null:focusSet();const list=overview?Objec
   if(inF){m.transparent=b.t;m.opacity=b.op;m.depthWrite=b.dw}else{m.transparent=true;m.opacity=.03;m.depthWrite=false}
   o.userData.sel=!!fs&&inF;if(!o.userData.noShadow)o.castShadow=inF;paint(o);m.needsUpdate=true});csSig=''}
 // with a component selected only the selected parts cast shadows (floor, contact and lamp shadows); the faded rest casts none
-function paint(o){const m=o.material,b=o.userData.base,g=o.userData.glow;if(!m.emissive)return;if(g&&g.off)m.color.copy(g.off).lerp(g.on,lit.v);
- if(g&&lit.v>0){m.emissive.setHex(g.c);m.emissiveIntensity=g.i*lit.v}
+function paint(o){const m=o.material,b=o.userData.base,g=o.userData.glow,lv=o.userData.away?0:lit.v;if(!m.emissive)return;if(g&&g.off)m.color.copy(g.off).lerp(g.on,lv);
+ if(g&&lv>0){m.emissive.setHex(g.c);m.emissiveIntensity=g.i*lv}
  else if(keyOn&&o.userData.kc!=null){m.emissive.setHex(o.userData.kc);m.emissiveIntensity=dark?.45:.6}
  else{m.emissive.setHex(b.em);m.emissiveIntensity=b.ei}}
 function choose(cid,pid){const prevCat=selCat;selCat=cid;selPart=pid;editing=false;if(cid!==prevCat)openCat=false;applyView();
@@ -1181,8 +1181,15 @@ const BSPOT={bike:{x:-1.12,z:.36,s:1},all:{x:-.22,z:-.42,s:-1}},battK={v:0};let 
 const battPreview=new URLSearchParams(location.search).get('battery')==='out';
 const battShouldBeOut=()=>battPreview||!!(CBD&&CBD.connected&&CBD.inserted===false);
 const spotKey=()=>overview?'all':'bike';
+// the Cowboy's rear light is part of the battery: it leaves with the pack and is dark while the pack is out
+const battAway=m=>!!(battRig&&battRig.m===m&&(battTarget===1||battK.v>.02));
+function battLight(away){const R=battRig;if(!R)return;R.ms.forEach(o=>{if(o.userData.glow){o.userData.away=away;paint(o)}});applyLit()}
 function rigBattery(){if(battRig)return battRig;const m=models.cowboy,P=m&&m.parts.battery;if(!P||!P.meshes.length)return null;
- const root=m.root,ms=P.meshes,v=new THREE.Vector3(),pts=[];root.updateMatrixWorld(true);const inv=root.matrixWorld.clone().invert();
+ // everything inside the removable battery comes out with it, the rear light's lens and seal included
+ // (those are filed under the 'lights' part, but physically they are the battery's)
+ let node=null;m.root.traverse(o=>{if(!node&&/removable.battery/i.test(o.name||''))node=o});
+ const ms=[];(node||m.root).traverse(o=>{if(o.isMesh&&(node||P.meshes.includes(o)))ms.push(o)});
+ const root=m.root,v=new THREE.Vector3(),pts=[];root.updateMatrixWorld(true);const inv=root.matrixWorld.clone().invert();
  for(const o of ms){const pa=o.geometry.attributes.position,st=Math.max(1,Math.floor(pa.count/500));for(let i=0;i<pa.count;i+=st)pts.push(v.fromBufferAttribute(pa,i).applyMatrix4(o.matrixWorld).applyMatrix4(inv).clone())}
  const c=new THREE.Vector3();pts.forEach(p=>c.add(p));c.divideScalar(pts.length);
  const a=[0,0,0,0,0,0];for(const p of pts){const x=p.x-c.x,y=p.y-c.y,z=p.z-c.z;a[0]+=x*x;a[1]+=x*y;a[2]+=x*z;a[3]+=y*y;a[4]+=y*z;a[5]+=z*z}
@@ -1191,17 +1198,22 @@ function rigBattery(){if(battRig)return battRig;const m=models.cowboy,P=m&&m.par
  const pivot=new THREE.Group();pivot.position.copy(c);root.add(pivot);pivot.updateMatrixWorld(true);ms.forEach(o=>pivot.attach(o));
  const qOut=new THREE.Quaternion().setFromUnitVectors(ax,new THREE.Vector3(0,1,0));
  const outs={};for(const k in BSPOT)outs[k]=new THREE.Vector3(BSPOT[k].x,-lo+.004,BSPOT[k].z).sub(root.position);   // upright, foot on the floor (model-root space)
- const lift=c.clone().add(new THREE.Vector3(0,.05,.3));                  // first it slides out sideways, clear of the frame
+ // it pulls out rearward along its rails, then steps sideways clear of the frame
+ const back=c.clone().add(new THREE.Vector3(-.13,0,0)),lift=back.clone().add(new THREE.Vector3(0,.05,.3));
  // the charger hangs off the bike group, not the model, so the model's focus and lamp passes never see it
  const chg=new THREE.Group();m.grp.add(chg);chg.visible=false;
  const rubber=new THREE.MeshStandardMaterial({color:0x111111,roughness:.75,metalness:0});
  const ledM=new THREE.MeshStandardMaterial({color:0x0f2a14,emissive:0x2fe06a,emissiveIntensity:1.5,roughness:.4});
- battRig={m,pivot,ms,home:c.clone(),lift,outs,qOut,lo,hi,chg,rubber,ledM,lbIn:m._lb.clone(),spot:null,from:null,mv:{v:1}};return battRig}
-// a cable from the foot of the pack along the floor and out of shot, a plug and a small charge light
+ battRig={m,pivot,ms,home:c.clone(),back,lift,outs,qOut,lo,hi,chg,rubber,ledM,lbIn:m._lb.clone(),spot:null,from:null,mv:{v:1}};return battRig}
+// a short cable from the foot of the pack across the floor into a flush floor socket, a plug and a small charge light
 function buildCharger(R,key){const S=BSPOT[key],s=S.s;R.chg.clear();
- const base=new THREE.Vector3(S.x+.03,.03,S.z+.02*s);
- const curve=new THREE.CatmullRomCurve3([base,new THREE.Vector3(S.x+.06,.006,S.z+.12*s),new THREE.Vector3(S.x-.18,.0045,S.z+.3*s),new THREE.Vector3(S.x-.7,.0045,S.z+.42*s),new THREE.Vector3(S.x-2.6,.0045,S.z+.9*s)]);
+ const base=new THREE.Vector3(S.x+.03,.03,S.z+.02*s),sock=new THREE.Vector3(S.x-.2,0,S.z+.2*s);
+ const curve=new THREE.CatmullRomCurve3([base,new THREE.Vector3(S.x+.05,.008,S.z+.09*s),new THREE.Vector3(S.x-.06,.0045,S.z+.17*s),
+  new THREE.Vector3(sock.x+.03,.0045,sock.z),new THREE.Vector3(sock.x+.008,.003,sock.z),new THREE.Vector3(sock.x,.0006,sock.z)]);
  const cable=new THREE.Mesh(new THREE.TubeGeometry(curve,90,.0042,8,false),R.rubber);cable.castShadow=cable.receiveShadow=true;R.chg.add(cable);
+ // the socket: a dark recess with a thin brushed ring, flush with the floor
+ const hole=new THREE.Mesh(new THREE.CircleGeometry(.014,32),new THREE.MeshBasicMaterial({color:0x050505}));hole.rotation.x=-Math.PI/2;hole.position.set(sock.x,.0012,sock.z);R.chg.add(hole);
+ const ring=new THREE.Mesh(new THREE.RingGeometry(.014,.021,40),new THREE.MeshStandardMaterial({color:0x9a9ca0,metalness:.85,roughness:.35}));ring.rotation.x=-Math.PI/2;ring.position.set(sock.x,.0014,sock.z);ring.receiveShadow=true;R.chg.add(ring);
  const plug=new THREE.Mesh(new THREE.CylinderGeometry(.011,.011,.034,16),R.rubber);plug.position.copy(base);plug.castShadow=true;R.chg.add(plug);
  const led=new THREE.Mesh(new THREE.SphereGeometry(.0055,16,12),R.ledM);led.position.copy(base).add(new THREE.Vector3(0,.019,0));R.chg.add(led)}
 const _bq=new THREE.Quaternion(),_bqi=new THREE.Quaternion(),_bp=new THREE.Vector3(),_bo=new THREE.Vector3();
@@ -1210,13 +1222,14 @@ function battFrame(now){if(!models.cowboy)return;const want=battShouldBeOut()?1:
  if(want&&!battRig&&!rigBattery())return;
  if(!battRig)return;const R=battRig,key=spotKey();
  if(R.spot===null)R.spot=key;
- if(want!==battTarget){battTarget=want;R.chg.visible=false;R.spot=key;tween(battK,{v:want},1700).then(()=>{if(battTarget===1){buildCharger(R,R.spot);R.chg.visible=true}finishBatt()})}
+ if(want!==battTarget){battTarget=want;R.chg.visible=false;R.spot=key;if(want)battLight(true);tween(battK,{v:want},2000).then(()=>{if(battTarget===1){buildCharger(R,R.spot);R.chg.visible=true}else battLight(false);finishBatt()})}
  // out and the view changed: walk the pack to the other spot
  else if(battTarget===1&&battK.v>=1&&R.spot!==key&&R.mv.v>=1){R.from=R.pivot.position.clone();R.spot=key;R.chg.visible=false;R.mv.v=0;tween(R.mv,{v:1},900).then(()=>{buildCharger(R,R.spot);R.chg.visible=true;finishBatt()})}
  const k=battK.v;
  if(R.mv.v<1&&R.from)_bo.copy(R.from).lerp(R.outs[R.spot],ease(R.mv.v));else _bo.copy(R.outs[R.spot]);
- if(k<.3){_bp.copy(R.home).lerp(R.lift,ease(k/.3));_bq.identity()}
- else{const t=ease((k-.3)/.7);_bp.copy(R.lift).lerp(_bo,t);_bq.copy(_bqi.identity()).slerp(R.qOut,t)}
+ if(k<.18){_bp.copy(R.home).lerp(R.back,ease(k/.18));_bq.identity()}
+ else if(k<.36){_bp.copy(R.back).lerp(R.lift,ease((k-.18)/.18));_bq.identity()}
+ else{const t=ease((k-.36)/.64);_bp.copy(R.lift).lerp(_bo,t);_bq.copy(_bqi.identity()).slerp(R.qOut,t)}
  if(!R.pivot.position.equals(_bp)||!R.pivot.quaternion.equals(_bq)){R.pivot.position.copy(_bp);R.pivot.quaternion.copy(_bq);csSig=''}
  if(R.chg.visible)R.ledM.emissiveIntensity=.6+1.4*(.5+.5*Math.sin(now/520));   // slow charging pulse
  placeBattTag()}
@@ -1264,7 +1277,7 @@ function glowCard(ms){const pts=[],v=new THREE.Vector3(),nrm=new THREE.Vector3()
  return{mesh,fw:F}}
 const _gp=new THREE.Vector3();
 function updateGlow(){const v=lit.v;for(const id in models){const md=models[id];for(const l of md.lamps){if(!l.card)continue;
-  if(v<.01||!md.root.visible){l.o.visible=false;continue}l.o.getWorldPosition(_gp);const d=_gp.sub(cam.position).normalize(),f=Math.max(0,-d.dot(l.fw));
+  if(v<.01||!md.root.visible||(l.tail&&battAway(md))){l.o.visible=false;continue}l.o.getWorldPosition(_gp);const d=_gp.sub(cam.position).normalize(),f=Math.max(0,-d.dot(l.fw));
   const op=l.max*v*Math.pow(f,1.4);l.o.material.opacity=op;l.o.visible=op>.004}}}
 let _glowTex=null;function glowTex(){if(_glowTex)return _glowTex;const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d'),g=x.createRadialGradient(64,64,0,64,64,64);g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.12,'rgba(255,200,190,.9)');g.addColorStop(.3,'rgba(255,80,60,.45)');g.addColorStop(.6,'rgba(255,40,20,.12)');g.addColorStop(1,'rgba(255,0,0,0)');x.fillStyle=g;x.fillRect(0,0,128,128);_glowTex=new THREE.CanvasTexture(c);_glowTex.colorSpace=THREE.SRGBColorSpace;return _glowTex}
 function addLamps(root,grp){const L=[];const find=re=>{const ms=[];root.traverse(o=>{if(o.isMesh&&re.test(o.name||''))ms.push(o)});return ms};
@@ -1279,12 +1292,12 @@ function addLamps(root,grp){const L=[];const find=re=>{const ms=[];root.traverse
   const clip=head.some(m=>/knog|blinder/i.test(m.name)),halo=new THREE.PointLight(0xffefd6,0,clip?.1:.28,2);halo.position.set(p.x+f*(clip?.05:.03),p.y,p.z);grp.add(halo);
   L.push({o:sp,max:14,sh:true},{o:halo,max:.12})}
  if(tail.length||ruby.length){const p=box(tail.concat(ruby)).getCenter(new THREE.Vector3());
-  const soft=!tail.length,pl=new THREE.PointLight(0xff1a0c,0,soft?.32:.75,2);pl.position.copy(p);if(soft)pl.position.x-=.045;grp.add(pl);L.push({o:pl,max:soft?.07:.9});
+  const soft=!tail.length,pl=new THREE.PointLight(0xff1a0c,0,soft?.32:.75,2);pl.position.copy(p);if(soft)pl.position.x-=.045;grp.add(pl);L.push({o:pl,max:soft?.07:.9,tail:tail.length>0});
   /* the lamp's own glow: a card shaped like the lens, just in front of it, facing where the lamp points */
-  for(const set of [tail,ruby])if(set.length){const g=glowCard(set);if(g){grp.add(g.mesh);L.push({o:g.mesh,max:soft?1.7:1.6,card:true,fw:g.fw})}}}
+  for(const set of [tail,ruby])if(set.length){const g=glowCard(set);if(g){grp.add(g.mesh);L.push({o:g.mesh,max:soft?1.7:1.6,card:true,fw:g.fw,tail:set===tail})}}}
  return L}
 function applyLit(){const v=lit.v;
- for(const id in models){const m=models[id];for(const l of m.lamps){if(l.card)continue;if(l.op){l.o.material.opacity=l.max*v;l.o.visible=v>.01;continue}l.o.intensity=l.max*v;if(l.sh){const on=v>.02;if(l.o.castShadow!==on)l.o.castShadow=on}}
+ for(const id in models){const m=models[id];for(const l of m.lamps){if(l.card)continue;if(l.tail&&battAway(m)){l.o.intensity=0;continue}if(l.op){l.o.material.opacity=l.max*v;l.o.visible=v>.01;continue}l.o.intensity=l.max*v;if(l.sh){const on=v>.02;if(l.o.castShadow!==on)l.o.castShadow=on}}
   m.root.traverse(o=>{if(o.isMesh&&o.userData.glow)paint(o)})}}
 let dotTex=null;
 function dotBg(){const pr=R.getPixelRatio(),w=Math.round(canvas.clientWidth*pr),h=Math.round(canvas.clientHeight*pr);
