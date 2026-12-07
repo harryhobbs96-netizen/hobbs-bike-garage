@@ -1202,7 +1202,7 @@ function rigBattery(){if(battRig)return battRig;const m=models.cowboy,P=m&&m.par
  const back=c.clone().add(new THREE.Vector3(-.13,0,0)),lift=back.clone().add(new THREE.Vector3(0,.05,.3));
  // the charger hangs off the bike group, not the model, so the model's focus and lamp passes never see it
  const chg=new THREE.Group();m.grp.add(chg);chg.visible=false;
- const rubber=new THREE.MeshStandardMaterial({color:0x111111,roughness:.75,metalness:0});
+ const rubber=new THREE.MeshStandardMaterial({color:0x131313,roughness:.62,metalness:0});
  const ledM=new THREE.MeshStandardMaterial({color:0x0f2a14,emissive:0x2fe06a,emissiveIntensity:1.5,roughness:.4});
  battRig={m,pivot,ms,home:c.clone(),back,lift,outs,qOut,lo,hi,chg,rubber,ledM,lbIn:m._lb.clone(),spot:null,from:null,mv:{v:1}};return battRig}
 // The charging port is at the top of the pack on the face opposite the rear light. A plug sits in it, and the cable
@@ -1219,13 +1219,16 @@ function buildCharger(R,key){const S=BSPOT[key],s=S.s,g=R.m.grp;R.chg.clear();g.
  const plugQ=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),dir);
  const plug=new THREE.Mesh(new THREE.CylinderGeometry(.0085,.0095,.03,16),R.rubber);plug.quaternion.copy(plugQ);plug.position.copy(port).addScaledVector(dir,.012);plug.castShadow=true;R.chg.add(plug);
  const led=new THREE.Mesh(new THREE.SphereGeometry(.005,16,12),R.ledM);led.position.copy(port).addScaledVector(dir,.016).add(new THREE.Vector3(0,.011,0));R.chg.add(led);
- // the cable: out of the plug in a loose loop, hanging down beside the pack, then a gentle sweep along the floor into the socket
- const side=new THREE.Vector3(-dir.z,0,dir.x).multiplyScalar(s);
+ // the cable, built from smooth Bézier spans so it reads as soft and flexible: it leaves the plug level,
+ // droops in a wide arc to the floor, lands without a kink, wanders in a lazy S and dips into the socket
+ const side=new THREE.Vector3(-dir.z,0,dir.x).multiplyScalar(s),Y=.005;
  const at=(d,l,y)=>new THREE.Vector3(port.x,y,port.z).addScaledVector(dir,d).addScaledVector(side,l);
- const sock=at(.3,.025,0);
- const curve=new THREE.CatmullRomCurve3([port.clone().addScaledVector(dir,.026),at(.06,0,port.y-.035),at(.085,.002,port.y*.55),at(.095,.004,.07),
-  at(.12,.008,.0045),at(.2,.018,.0045),sock.clone().addScaledVector(dir,-.03).setY(.0045),sock.clone().addScaledVector(dir,-.007).setY(.003),sock.clone().setY(.0006)],false,'centripetal');
- const cable=new THREE.Mesh(new THREE.TubeGeometry(curve,120,.0042,8,false),R.rubber);cable.castShadow=cable.receiveShadow=true;R.chg.add(cable);
+ const land=at(.24,.03,Y),bend=at(.42,.12,Y),sock=at(.55,.15,0);
+ const path=new THREE.CurvePath();
+ path.add(new THREE.CubicBezierCurve3(port.clone().addScaledVector(dir,.022),at(.15,.004,port.y+.01),at(.13,.02,.05),land));
+ path.add(new THREE.CubicBezierCurve3(land,at(.33,.035,Y),at(.34,.12,Y),bend));
+ path.add(new THREE.CubicBezierCurve3(bend,at(.5,.12,Y),sock.clone().addScaledVector(dir,-.02).setY(Y),sock.clone().setY(.0006)));
+ const cable=new THREE.Mesh(new THREE.TubeGeometry(path,200,.0048,10,false),R.rubber);cable.castShadow=cable.receiveShadow=true;R.chg.add(cable);
  // the socket: a dark recess with a thin brushed ring, flush with the floor
  const hole=new THREE.Mesh(new THREE.CircleGeometry(.014,32),new THREE.MeshBasicMaterial({color:0x050505}));hole.rotation.x=-Math.PI/2;hole.position.set(sock.x,.0012,sock.z);R.chg.add(hole);
  const ring=new THREE.Mesh(new THREE.RingGeometry(.014,.021,40),new THREE.MeshStandardMaterial({color:0x9a9ca0,metalness:.85,roughness:.35}));ring.rotation.x=-Math.PI/2;ring.position.set(sock.x,.0014,sock.z);ring.receiveShadow=true;R.chg.add(ring)}
