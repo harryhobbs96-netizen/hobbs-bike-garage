@@ -8,14 +8,16 @@ import { getStore } from "@netlify/blobs"
 const BASE = "https://app-api.cowboy.bike"
 const APP_TOKEN = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9" // public app header, as in the community integration
 const CLIENT_TYPE = "HobbsGarage"
-const SESSION = "cowboy-session", CACHE = "cowboy-cache", FAIL = "cowboy-login-failed", LOG = "cowboy-battery-log", TRIPS = "cowboy-trips"
+const SESSION = "cowboy-session", CACHE = "cowboy-cache", FAIL = "cowboy-login-failed", LOG = "cowboy-battery-log", TRIPS = "cowboy-trips", ALT = "cowboy-distances"
 export const CACHE_MS = 5 * 60 * 1000
 const RETRY_LOGIN_MS = 30 * 60 * 1000, MAX_POINTS = 25000, MAX_TRIPS = 5000, TRIPS_EVERY_MS = 6 * 3600 * 1000
 
 export const store = () => getStore({ name: "garage", consistency: "strong" })
 
 type Sess = { accessToken: string; uid: string; client: string; expiry: number; bikeId: number | string }
-export type Reading = { configured: true; connected: true; fetchedAt: number; km: number | null; battery: number | null; range: number | null; health: number | null; seenAt: string | null; inserted: boolean | null }
+export type Reading = { configured: true; connected: true; fetchedAt: number; km: number | null; battery: number | null; range: number | null; health: number | null; seenAt: string | null; inserted: boolean | null; dist?: Dist[] }
+// every distance Cowboy reports, so the garage can follow the same figure the Cowboy app shows: [where it came from, km]
+export type Dist = [string, number]
 // one battery log point: [time ms, odometer km, battery %]
 export type Point = [number, number, number]
 // one Cowboy trip: start and end time (ms), km, and battery % at start and end when Cowboy reports them
@@ -82,13 +84,17 @@ export async function readBike(force = false): Promise<Reading> {
   if (!r.ok) throw new Error("Cowboy " + r.status)
   sess = absorb(sess!, r)
   await s.setJSON(SESSION, sess)
-  const out = summarise(await r.json())
+  const bike = await r.json()
+  const out = summarise(bike)
   const prev = (await s.get(CACHE, { type: "json" })) as (Reading & { tripsAt?: number; tripsKm?: number }) | null
   // trips only change when the bike has moved: ask for them then, and every few hours anyway
   let tripsAt = prev?.tripsAt || 0, tripsKm = prev?.tripsKm ?? null
   if (out.km != null && (out.km !== tripsKm || Date.now() - tripsAt > TRIPS_EVERY_MS)) {
     try { await pullTrips(sess!); tripsAt = Date.now(); tripsKm = out.km } catch {}
+    try { const st = await fetch(`${BASE}/trips/metrics/stats`, { headers: authHeaders(sess!) }); if (st.ok) await s.setJSON(ALT, distances(await st.json(), "trip stats")) } catch {}
   }
+  const statsDist = ((await s.get(ALT, { type: "json" })) as Dist[] | null) || []
+  out.dist = [...distances(bike, "bike"), ...statsDist]
   await s.setJSON(CACHE, { ...out, tripsAt, tripsKm })
   await logPoint(out)
   return out
@@ -129,6 +135,27 @@ function parseTrip(t: any): Trip | null {
   if (km != null && km > 300) km = km / 1000 // some responses give metres
   if (!isFinite(e) || !isFinite(st) || km == null || km <= 0) return null
   return { id: String(t.id ?? e), s: st, e, km: Math.round(km * 100) / 100, b0: tripBattery(t, false), b1: tripBattery(t, true) }
+}
+
+// Walk a Cowboy response and keep every number whose key says it's a distance. Places, positions and
+// anything that isn't a distance are left out. Metres are turned into km when the key or the size says so.
+function distances(obj: any, root: string): Dist[] {
+  const out: Dist[] = []
+  const walk = (o: any, path: string, depth: number) => {
+    if (depth > 5 || o == null) return
+    if (Array.isArray(o)) { o.slice(0, 12).forEach((v, i) => walk(v, `${path}[${i}]`, depth + 1)); return }
+    if (typeof o !== "object") return
+    for (const [k, v] of Object.entries(o)) {
+      if (/position|location|place|address|lat|lng|lon|autonom|range|speed|record/i.test(k)) continue
+      const p = path ? `${path}.${k}` : k
+      if (typeof v === "number" && isFinite(v) && v > 0 && /distance|mileage|odometer|km/i.test(k)) {
+        const metres = /_m$|meter|metre/i.test(k) || v > 200000
+        out.push([`${root}: ${p}`, Math.round((metres ? v / 1000 : v) * 100) / 100])
+      } else if (typeof v === "object") walk(v, p, depth + 1)
+    }
+  }
+  walk(obj, "", 0)
+  return out.slice(0, 40)
 }
 
 export async function readTrips(): Promise<Trip[]> {

@@ -67,6 +67,7 @@ h1{margin:0;font:400 27px/1 var(--serif);letter-spacing:-.01em}
 .btip{position:absolute;pointer-events:none;background:var(--card2);box-shadow:0 6px 20px rgba(0,0,0,.18);border-radius:10px;padding:7px 9px;font-size:12px;line-height:1.35;white-space:nowrap;transform:translate(-50%,-100%);display:none;z-index:2}.btip b{font-size:14px;font-weight:600;display:block}
 .brides{margin-top:10px}.brides li{display:grid;grid-template-columns:1fr auto auto auto;gap:12px;font-size:12.5px;padding:7px 0;border-top:1px solid var(--line)}.brides{list-style:none;padding:0}.brides span:not(:first-child){text-align:right;font-variant-numeric:tabular-nums}
 :root{--bgo:#006c10;--blo:#ef5350}:root.dk{--bgo:#1fb030;--blo:#cf3030}
+.dpick{display:grid;gap:6px;margin-top:8px}.dpick label{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px;padding:8px 10px;border-radius:10px;background:var(--chip);font-size:13px;cursor:pointer}.dpick b{font-weight:500;font-variant-numeric:tabular-nums}.dpick input{accent-color:var(--ink);margin:0}
 .cbx{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0 6px;padding:12px;border-radius:12px;background:var(--chip)}.cbx div{display:flex;flex-direction:column;gap:2px}.cbx .dm{font-size:22px}
 .stag{display:inline-flex;align-items:center;gap:6px}.stag>i{width:7px;height:7px;border-radius:50%;background:#fc4c02;display:inline-block}
 .wear{margin:10px 0 4px}.wear .wr{display:flex;justify-content:space-between;gap:10px;font-size:13px;margin-top:8px}.wear .wr b{font-weight:500}
@@ -254,6 +255,7 @@ const today=()=>ymd(new Date());
 const ago=n=>{const d=new Date();d.setDate(d.getDate()-n);return ymd(d)};
 const daysSince=s=>Math.round((parseYmd(today())-parseYmd(s))/864e5);
 const km=n=>Math.round(n).toLocaleString('en-GB')+' km';
+const odoTxt=n=>Math.floor(n+1e-6);                                  // an odometer drops the decimals, it never rounds up
 const fmtDate=s=>parseYmd(s).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
 
 /* ---------- bikes, categories, parts ---------- */
@@ -493,9 +495,13 @@ const CAPI='api/cowboy';
 const cowboyLive=()=>!!(CBD&&CBD.connected&&CBD.km!=null&&S.bikes.cowboy);
 const battHTML=(pct,txt)=>pct==null?'':`<span class="${pct<20?'low':''}"><span class="batt" aria-hidden="true"><i style="width:${Math.max(4,Math.min(100,pct))}%"></i></span> ${Math.round(pct)}%${txt||''}</span>`;
 const cbBatt=()=>CBD&&CBD.connected&&CBD.inserted===false?'<span>Battery out · charging</span>':CBD&&CBD.connected&&CBD.battery!=null?battHTML(CBD.battery,CBD.range!=null?' · '+km(CBD.range):''):'';
+// the figure that drives the Cowboy's odometer: the bike's own total by default, or whichever Cowboy figure
+// the owner picked to match the Cowboy app (kept in S.cowboyDist)
+function cowboyKm(){const want=S.cowboyDist,d=CBD&&CBD.dist;if(want&&Array.isArray(d)){const hit=d.find(x=>x[0]===want);if(hit)return hit[1]}return CBD.km}
+function distChoices(){const d=CBD&&Array.isArray(CBD.dist)?CBD.dist:[],ref=CBD&&CBD.km;if(!ref)return [];return d.filter(x=>x[1]>ref*.7&&x[1]<ref*1.3)}
 function applyCowboy(quiet){if(!cowboyLive())return false;const b=S.bikes.cowboy;let ch=false;
  if(stravaOf('cowboy')){delete S.strava.map.cowboy;ch=true}
- const k=Math.round(CBD.km*10)/10;
+ const k=Math.round(cowboyKm()*10)/10;
  if(k>b.odo+.05){const d=Math.round((k-b.odo)*10)/10;b.odo=k;if(canWrite)b.log.push({date:today(),km:k,text:'Ride, '+d+' km (Cowboy)'});ch=true}
  else if(k<b.odo-.05){b.odo=k;b.tasks.forEach(t=>{if(t.lastKm>k)t.lastKm=k});ch=true}
  if(ch&&canWrite)save();if(ch&&!quiet)render();return ch}
@@ -504,7 +510,11 @@ function cowboyCard(){let h=`<div class="sv"><h3>Cowboy app</h3>`;
  if(!CBD)return h+`<p class="amsg">Checking the Cowboy app…</p></div>`;
  if(!CBD.configured)return h+`<p class="amsg">Not set up yet. Add COWBOY_EMAIL and COWBOY_PASSWORD (your Cowboy app login) to the site's environment variables in Netlify, then deploy. Mileage and battery then come straight from the bike.</p></div>`;
  return h+`<p class="amsg">${CBD.connected?`Reading mileage and battery from your Cowboy${CBD.fetchedAt?' · updated '+agoTxt(CBD.fetchedAt):''}.`:'Not connected.'}</p>
- ${CBD.error?`<p class="amsg bad">${esc(CBD.error)}</p>`:''}<div class="row"><button class="btn" data-cowboy="sync" ${cbBusy?'disabled':''}>Sync now</button></div></div>`}
+ ${CBD.error?`<p class="amsg bad">${esc(CBD.error)}</p>`:''}${distPicker()}<div class="row"><button class="btn" data-cowboy="sync" ${cbBusy?'disabled':''}>Sync now</button></div></div>`}
+function distPicker(){const ch=distChoices();if(ch.length<2)return '';const cur=S.cowboyDist&&ch.some(x=>x[0]===S.cowboyDist)?S.cowboyDist:'bike: total_distance';
+ const name=k=>k==='bike: total_distance'?"Bike's odometer":/^trip stats/.test(k)?'Trip total ('+k.replace(/^trip stats: /,'').replace(/[._]/g,' ')+')':k.replace(/^bike: /,'').replace(/_/g,' ');
+ return `<p class="amsg" style="margin-top:12px">Cowboy reports more than one total. Pick the one the Cowboy app shows and the garage will follow it.</p>
+ <div class="dpick">${ch.map(([k,v])=>`<label><input type="radio" name="cbdist" value="${esc(k)}" ${k===cur?'checked':''}><span>${esc(name(k))}</span><b>${Math.floor(v).toLocaleString('en-GB')} km</b></label>`).join('')}</div>`}
 async function cowboyAct(){cbBusy=true;render();await cowboyPull(true);cbBusy=false;render()}
 function cowboyBatteryBlock(){if(cur!=='cowboy'||!CBD||!CBD.connected||CBD.battery==null)return '';
  const cell=(l,v)=>`<div><span class="lab">${l}</span><span class="dm">${v}</span></div>`;
@@ -643,7 +653,7 @@ async function stravaAct(a){svBusy=true;svMsg='';render();
   else if(a==='off'){const r=await fetch(SAPI+'disconnect',{method:'POST',headers:hdr()});if(!r.ok)throw new Error('Could not disconnect');S.strava={map:{}};save();SV={connected:false,configured:true}}}
  catch(e){svMsg=e.message||'Strava is not reachable right now'}
  svBusy=false;render()}
-document.addEventListener('change',e=>{const t=e.target;if(!t.dataset||!t.dataset.smap||!canWrite)return;const id=t.dataset.smap,sid=t.value;
+document.addEventListener('change',e=>{const t=e.target;if(t.name==='cbdist'&&canWrite){S.cowboyDist=t.value;applyCowboy(true);save();render();return}if(!t.dataset||!t.dataset.smap||!canWrite)return;const id=t.dataset.smap,sid=t.value;
  if(sid)for(const k of IDS){const m=stravaOf(k);if(k!==id&&m&&m.id===sid)delete S.strava.map[k]}
  linkBike(id,sid);applyStrava(true);save();render()});
 {const q=new URLSearchParams(location.search).get('strava');if(q){history.replaceState(null,'',location.pathname);
@@ -705,13 +715,13 @@ function taskHTML(t,b,showPart){const s=stat(t,b),part=B_().part[t.part];
 function bikeCard(){const b=bikeState(),B=B_();
  const due=b.tasks.map(t=>[t,stat(t,b)]).sort((a,c)=>c[1].p-a[1].p);
  const nOver=due.filter(d=>d[1].cls==='over').length,nSoon=due.filter(d=>d[1].cls==='soon').length;
- return `<div class="hd"><div><h2>${esc(B.name)}</h2><p class="sub">${esc(B.sub)} · ${km(b.odo)}${nOver?` · <b class="over">${nOver} overdue</b>`:''}${nSoon?` · <b class="soon">${nSoon} soon</b>`:''}${!nOver&&!nSoon?' · all good':''}</p></div>
+ return `<div class="hd"><div><h2>${esc(B.name)}</h2><p class="sub">${esc(B.sub)} · ${odoTxt(b.odo).toLocaleString('en-GB')} km${nOver?` · <b class="over">${nOver} overdue</b>`:''}${nSoon?` · <b class="soon">${nSoon} soon</b>`:''}${!nOver&&!nSoon?' · all good':''}</p></div>
  <button class="ic" data-close="bike" aria-label="Close details">${IC.x}</button></div>
  <h3>Next up</h3>${due.slice(0,6).map(d=>taskHTML(d[0],b,true)).join('')}
  ${(()=>{const w=wearItems(b).sort((x,y)=>y.f-x.f);return w.length?`<h3>Wear</h3><p class="amsg" style="margin:0">Distance on each part since it was last replaced${cur==='cowboy'&&cowboyLive()?', counted from the Cowboy app':stravaOf(cur)?', counted from Strava':''}.</p><div class="wear">${w.map(wearRow).join('')}</div>`:''})()}
  <div class="more"><h3>Parts by category</h3><div class="cats">${B.cats.map(c=>{const ts=catTasks(c.id,b),w=worst(ts,b);return `<button class="prow" data-cat="${c.id}"><span class="dot ${w}"></span><span class="pn">${esc(c.name)}</span><span class="tl">${c.parts.length} parts</span></button>`}).join('')}</div>
  <h3>Details</h3><dl>${b.details.map((r,i)=>(!canWrite&&PRIVATE.has(r[0]))?'':`<dt>${esc(r[0])}</dt><dd>${editing?`<input data-det="${i}" value="${esc(r[1])}" aria-label="${esc(r[0])}">`:esc(r[1]||'—')}</dd>`).join('')}
- ${editing?`<dt>Odometer</dt><dd><input data-odo type="number" value="${Math.round(b.odo)}" aria-label="Odometer km"></dd>`:''}</dl>
+ ${editing?`<dt>Odometer</dt><dd><input data-odo type="number" step="0.1" value="${Math.round(b.odo*10)/10}" aria-label="Odometer km"></dd>`:''}</dl>
  <div class="row"><button class="btn ${editing?'pri':''}" data-edit>${editing?'Save details':'Edit details'}</button></div>
  <div class="hd2" style="margin-top:14px"><h3 style="margin:0">History</h3>${b.log.length?`<button class="lnkm${armed===cur?' arm':''}" data-clear="${cur}">${armed===cur?'Confirm clear':'Clear history'}</button>`:''}</div>
  ${b.log.length?`<ul class="log">${b.log.slice(-6).reverse().map(l=>`<li><span>${esc(l.text)}</span><time>${fmtDate(l.date)}</time></li>`).join('')}</ul>`:'<p class="empty">No history yet.</p>'}</div>`}
@@ -749,7 +759,7 @@ function dockHTML(){const b=bikeState(),B=B_(),i=IDS.indexOf(cur)+1;
  const done=recent.filter(l=>!/^Ride, |Garage set up/.test(l.text)).length;
  return `<article class="blk"><div class="hd2"><span class="lab">Bike ${String(i).padStart(2,'0')}/${String(IDS.length).padStart(2,'0')}</span><button class="lnkm" data-det>Details ↗</button></div>
   <h2>${esc(B.name)}</h2><span class="lab" style="margin-top:-4px">${esc(B.sub)}</span>
-  <div class="brow"><div class="odo"><span class="dm">${Math.round(b.odo)}</span><span class="lab">km</span></div>
+  <div class="brow"><div class="odo"><span class="dm">${odoTxt(b.odo)}</span><span class="lab">km</span></div>
   ${cur==='cowboy'&&cowboyLive()?`<button class="lab stag lnkm" data-batt title="Battery history">${cbBatt()}</button>`:stravaOf(cur)?`<span class="lab stag" title="Distance comes from Strava"><i></i>Strava${SV&&SV.fetchedAt?' · '+agoTxt(SV.fetchedAt):''}</span>`:`<form class="ride" id="ride"><input id="rkm" type="number" inputmode="decimal" min="0" step="0.1" placeholder="+ km" aria-label="Ride distance in km"><button class="btn pri">Log</button></form>`}</div></article>
  <article class="blk"><div class="hd2"><span class="lab">Next up</span><span class="lab">${due.length} items</span></div>${due.slice(0,3).map(d=>taskHTML(d[0],b,true)).join('')}</article>`}
 function overviewDock(){const since=ago(30);let km30=0,svc=0,over=0,soon=0;const all=[];
@@ -759,7 +769,7 @@ function overviewDock(){const since=ago(30);let km30=0,svc=0,over=0,soon=0;const
   for(const l of b.log){if(l.date<since)continue;const m=/^Ride, ([\d.]+) km/.exec(l.text);if(m)km30+=+m[1];else if(!/Garage set up/.test(l.text))svc++}
   return `<article class="blk"><div class="hd2"><span class="lab">Bike ${String(i+1).padStart(2,'0')}/${String(IDS.length).padStart(2,'0')}</span><button class="lnkm" data-bike="${id}">Open ↗</button></div>
   <h2>${esc(B.name)}</h2><span class="lab" style="margin-top:-4px">${esc(B.sub)}</span>
-  <div class="brow"><div class="odo"><span class="dm">${Math.round(b.odo)}</span><span class="lab">km</span></div><span class="lab">${id==='cowboy'&&cbBatt()?cbBatt()+' · ':''}${o?`<span style="color:var(--bad)">${o} over</span>`:''}${o&&so?' · ':''}${so?`<span style="color:var(--acc)">${so} soon</span>`:''}${!o&&!so?'All good':''}</span></div></article>`});
+  <div class="brow"><div class="odo"><span class="dm">${odoTxt(b.odo)}</span><span class="lab">km</span></div><span class="lab">${id==='cowboy'&&cbBatt()?cbBatt()+' · ':''}${o?`<span style="color:var(--bad)">${o} over</span>`:''}${o&&so?' · ':''}${so?`<span style="color:var(--acc)">${so} soon</span>`:''}${!o&&!so?'All good':''}</span></div></article>`});
  all.sort((a,c)=>c[2].p-a[2].p);
  const next=all.slice(0,3).map(([id,t,s])=>`<div class="task"><div class="tr"><span class="tn"><button data-open="${id}|${esc(t.part)}">${esc(t.name)}</button></span><span class="tl ${s.cls}">${esc(left(s))}</span><button class="ok-b" data-done2="${id}|${esc(t.id)}" aria-label="Mark ${esc(t.name)} done today" title="Done today">${IC.ok}</button></div><div class="bar"><i class="${s.cls}" style="width:${Math.min(100,s.p*100).toFixed(1)}%"></i></div><div class="lab" style="margin-top:4px;font-size:10px">${esc(BIKES[id].name)}</div></div>`).join('');
  return cards.join('')}
