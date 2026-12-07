@@ -987,15 +987,21 @@ function rubberize(o){const s=o.material;if(!s||!s.isMeshStandardMaterial)return
    path-traced frame and fades it in over the live render. Any movement or selection drops straight back to the live render. */
 const PT={on:DESKTOP&&!/[?&]nopt\b/.test(location.search),lib:null,loading:null,pt:null,sig:'',lsig:'',scene:null,still:0,camM:new THREE.Matrix4(),projM:new THREE.Matrix4(),failed:false,drew:false};
 function ptDirty(){PT.still=performance.now();if(PT.pt&&PT.pt.camera===cam)PT.pt.updateCamera()}
-function ptReady(){return PT.on&&!PT.failed&&!dark&&!selCat&&!selPart&&!keyOn&&!waiting&&!tweens.size&&envName==='studio'&&!!ENVRAW.studio&&Object.values(models).some(m=>m.grp.visible)}
-function ptBuild(){const pt=PT.pt,S=PT.scene,vis=Object.keys(models).filter(k=>models[k].grp.visible),sig=vis.join(','),lsig=[scene.environmentIntensity,key.intensity,rim.intensity,fill.intensity].join();
+function ptReady(){return PT.on&&!PT.failed&&!dark&&!selCat&&!selPart&&!keyOn&&!waiting&&!tweens.size&&!(battK.v>0&&battK.v<1)&&!(battRig&&battRig.mv.v<1)&&envName==='studio'&&!!ENVRAW.studio&&Object.values(models).some(m=>m.grp.visible)}
+// what the path tracer's copy of the scene depends on: which bikes, where they stand, and where the battery rig is.
+// Anything that moves without changing this would leave a stale copy behind (old bikes or a battery drawn in the wrong place).
+const ptMat=o=>{o.updateMatrixWorld(true);return o.matrixWorld.elements.map(v=>v.toFixed(3)).join(',')};
+function ptGeoSig(vis){const a=[vis.join(',')];for(const k of vis)a.push(ptMat(models[k].grp));
+ if(battRig)a.push(ptMat(battRig.pivot),battRig.chg.visible?'c'+battRig.chg.children.length:'-');return a.join('|')}
+function ptBuild(){const pt=PT.pt,S=PT.scene,vis=Object.keys(models).filter(k=>models[k].grp.visible),sig=ptGeoSig(vis),lsig=[scene.environmentIntensity,key.intensity,rim.intensity,fill.intensity].join();
  if(sig===PT.sig&&lsig===PT.lsig)return;
  S.environment=ENVRAW.studio;S.environmentIntensity=scene.environmentIntensity;S.environmentRotation.copy(scene.environmentRotation);
  for(const l of S.children){const s=l.userData.src;l.intensity=s.intensity;l.color.copy(s.color);l.position.copy(s.position)}S.updateMatrixWorld(true);
  if(sig!==PT.sig){
   // the procedural detail maps sit on a second UV set the path tracer doesn't read: leave them out of its copy
   const stripped=[];for(const k of vis)models[k].root.traverse(o=>{if(o.isMesh&&o.material.normalMap&&o.material.normalMap.channel===1){stripped.push([o.material,o.material.normalMap]);o.material.normalMap=null}});
-  try{pt._generator.setObjects(vis.map(k=>models[k].grp));pt._updateFromResults(S,cam,pt._generator.generate())}finally{for(const [m,t] of stripped)m.normalMap=t}}
+  // always a fresh build: the library's in-place update (refit) can leave stretched or duplicated geometry behind
+  try{pt._generator=new PT.lib.PathTracingSceneGenerator();pt._generator.setObjects(vis.map(k=>models[k].grp));pt._updateFromResults(S,cam,pt._generator.generate())}finally{for(const [m,t] of stripped)m.normalMap=t}}
  else{pt.updateLights();pt.updateEnvironment()}
  PT.sig=sig;PT.lsig=lsig}
 // the turntable settles after a while without input, so the still has a chance to develop; any input starts it again
