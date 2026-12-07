@@ -1342,7 +1342,7 @@ darkFloor.material.onBeforeCompile=sh=>{Object.assign(sh.uniforms,reflU);
 function setTheme(d,user){dark=d;const r=document.documentElement;
  if(user){chosen=true;try{localStorage.setItem('garage-theme',d?'dark':'light')}catch(e){}}
  r.classList.toggle('dk',d);$('#mode').setAttribute('aria-label',d?'Switch to light mode':'Switch to dark mode');
- tween(key,{intensity:d?1.3:1.5},700);tween(rim,{intensity:d?.7:.8},700);tween(hemi,{intensity:d?.16:.4},700);tween(fill,{intensity:d?.45:.9},700);tween(scene,{environmentIntensity:d?.8:1.15},700);
+ tween(key,{intensity:1.5},700);tween(rim,{intensity:d?.7:.8},700);tween(hemi,{intensity:d?.55:.4},700);tween(fill,{intensity:d?.7:.9},700);tween(scene,{environmentIntensity:d?1.25:1.15},700);tween(R,{toneMappingExposure:d?1.1:1},700);
  rim.color.setHex(d?0xdde3ff:0xfff1e6);scene.background=null;bloom.enabled=d;darkFloor.visible=d;floor.visible=!d;csPlane.material.opacity=d?.9:.6;applyEnv();ptDirty();tween(lit,{v:d?1:0},d?900:400)}
 let chosen=false,saved=null;try{saved=localStorage.getItem('garage-theme')}catch(e){}if(saved)chosen=true;
 const isDark=()=>{if(chosen)return dark;const t=document.documentElement.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches};
