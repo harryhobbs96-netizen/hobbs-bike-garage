@@ -858,7 +858,7 @@ const csH=new THREE.ShaderMaterial(HorizontalBlurShader),csV=new THREE.ShaderMat
 function csBlur(a){csBlurPlane.visible=true;csBlurPlane.material=csH;csH.uniforms.tDiffuse.value=csRT.texture;csH.uniforms.h.value=a/256;R.setRenderTarget(csRT2);R.render(csBlurPlane,csCam);
  csBlurPlane.material=csV;csV.uniforms.tDiffuse.value=csRT2.texture;csV.uniforms.v.value=a/256;R.setRenderTarget(csRT);R.render(csBlurPlane,csCam);csBlurPlane.visible=false}
 let csSig='';
-function bakeCS(){let s='';for(const k in models){const g=models[k].grp;if(g.visible)s+=k+g.position.x.toFixed(3)+','+g.position.z.toFixed(3)+'|'}if(s===csSig)return;csSig=s;
+function bakeCS(){let s='';for(const k in models){const g=models[k].grp;if(g.visible)s+=k+g.position.x.toFixed(3)+','+g.position.z.toFixed(3)+','+g.rotation.y.toFixed(3)+'|'}if(s===csSig)return;csSig=s;
  const hide=[floor,darkFloor,csPlane],vis=hide.map(o=>o.visible),au=R.shadowMap.autoUpdate,ca=R.getClearAlpha();hide.forEach(o=>o.visible=false);
  R.shadowMap.autoUpdate=false;const off=[];scene.traverse(o=>{if(o.isMesh&&o.visible&&!o.castShadow&&o.userData.part){o.visible=false;off.push(o)}});
  scene.overrideMaterial=csDepth;R.setClearAlpha(0);R.setRenderTarget(csRT);R.clear();R.render(scene,csCam);scene.overrideMaterial=null;off.forEach(o=>o.visible=true);
@@ -1019,7 +1019,7 @@ function toGLB(g){const parts=[],starts=[];let off=0;const p4=n=>(n+3)&~3;
 let waiting=false;function showLoad(v){waiting=!!v;$('#load').style.opacity=v?1:0}
 const LP={};function prog(){if(!waiting)return;let got=0,total=0;for(const k in LP){got+=LP[k][0];total+=LP[k][1]||12e6}$('#lbar').style.width=(total?got/total*100:50)+'%';$('#ltxt').textContent=(got/1048576).toFixed(1)+(total?' of '+(total/1048576).toFixed(1):'')+' MB'}
 function build(id,root){const B=BIKES[id];if(B.tint)root.traverse(o=>{if(!o.isMesh)return;let n=o;while(n&&n!==root){const t=B.tint.find(([re,,mr])=>re.test(n.name||'')&&(!mr||mr.test(o.material.name||'')));if(t){o.material=o.material.clone();o.material.color.set(t[1].color);o.material.roughness=t[1].roughness;if(t[1].metalness!=null)o.material.metalness=t[1].metalness;o.userData.tinted=1;break}n=n.parent}});if(B.mats)root.traverse(o=>{if(o.userData.tinted)return;const t=o.isMesh&&B.mats[o.material&&o.material.name];if(t){if(t.color)o.material.color.set(t.color);if(t.roughness!=null)o.material.roughness=t.roughness;if(t.metalness!=null)o.material.metalness=t.metalness;if('map' in t){o.material.map=t.map;o.material.needsUpdate=true}if(t.ns!=null&&o.material.normalScale)o.material.normalScale.set(t.ns,t.ns);if(t.over){o.material.polygonOffset=true;o.material.polygonOffsetFactor=-2;o.material.polygonOffsetUnits=-2}}});if(B.strip){const rm=[];root.traverse(o=>{if(B.strip.test(o.name||''))rm.push(o)});rm.forEach(o=>o.removeFromParent())}const box=new THREE.Box3().setFromObject(root),c=box.getCenter(new THREE.Vector3());
- root.position.set(-c.x,-box.min.y,-c.z);const grp=new THREE.Group();grp.add(root);grp.updateMatrixWorld(true);
+ root.position.set(-c.x,-box.min.y,-c.z);const grp=new THREE.Group();grp.add(root);grp.updateMatrixWorld(true);const lbox=new THREE.Box3().setFromObject(root);
  const parts={};for(const pid in B.part)parts[pid]={meshes:[]};
  root.traverse(o=>{if(!o.isMesh)return;o.castShadow=true;o.receiveShadow=true;
   o.material=o.material.clone();o.userData.base={t:o.material.transparent,op:o.material.opacity,dw:o.material.depthWrite,em:o.material.emissive?o.material.emissive.getHex():0,ei:o.material.emissiveIntensity??1};
@@ -1036,23 +1036,30 @@ function build(id,root){const B=BIKES[id];if(B.tint)root.traverse(o=>{if(!o.isMe
  root.traverse(o=>{const m=o.material;if(o.isMesh&&m&&m.clearcoat>0&&m.clearcoatRoughness<.12)m.clearcoatRoughness=.12});
  const lamps=addLamps(root,grp);detailize(root);finish(root,B);placePrints(root,B);
  lastLit=-1;
- grp.visible=false;scene.add(grp);return models[id]={grp,root,parts,pins,lamps}}
+ grp.visible=false;scene.add(grp);return models[id]={grp,root,parts,pins,lamps,_lb:lbox}}
 
 let shown=null;
-const SLOT={canyon:{z:-.5,s:-1},cowboy:{z:.5,s:1}};
-async function showBike(id){
+// All view: the bikes stand in a V, rear wheels close together, fronts opening toward the camera
+const SLOT={canyon:{x:.05,z:-.6,r:.62,s:-1},cowboy:{x:.05,z:.6,r:-.62,s:1}};
+// on a tall, narrow screen the V closes up: the bikes turn further toward the camera so the pair is narrower
+const SLOT_N={canyon:{x:.05,z:-.4,r:.24,s:-1},cowboy:{x:.05,z:.4,r:-.24,s:1}};
+const narrowAll=()=>{const{w,H}=frame();return w/H<.9};
+let laidNarrow=null;
+function slotOf(k,i){const t=(narrowAll()?SLOT_N:SLOT)[k];return t||{x:0,z:(i-(IDS.length-1)/2)*.84,r:0,s:i%2?1:-1}}
+function layAll(ms){laidNarrow=narrowAll();IDS.forEach((k,i)=>{const m=models[k];if(!m||!m.grp.visible)return;const sl=slotOf(k,i);tween(m.grp.position,{x:sl.x,z:sl.z},ms);tween(m.grp.rotation,{y:sl.r},ms)})}
+async function showBike(id){introState=2;
  for(const k in models){const o=models[k];if(k!==id&&o.grp.visible){const to=o.grp.position.x<=0?-3.4:3.4;tween(o.grp.position,{x:to},550).then(()=>{if(overview||cur!==k)o.grp.visible=false})}}
  resetView();
  if(!models[id]){showLoad(1);$('#ltxt').textContent='Wheeling it in…'}
  let m;try{m=await fetchGLB(id)}catch(e){$('#ltxt').textContent='Could not load the model.';return}
  if(id!==cur||overview)return;showLoad(0);shown=m;applyView();
- if(!m.grp.visible){m.grp.visible=true;m.grp.position.x=3.2}tween(m.grp.position,{x:0,z:0},750);buildPins();render();if(selCat)choose(selCat,selPart);
+ if(!m.grp.visible){m.grp.visible=true;m.grp.position.x=3.2;m.grp.rotation.y=0}tween(m.grp.position,{x:0,z:0},750);tween(m.grp.rotation,{y:0},750);buildPins();render();if(selCat)choose(selCat,selPart);
  IDS.filter(x=>!models[x]&&x!==id).forEach(x=>setTimeout(()=>fetchGLB(x).catch(()=>{}),1500))}
 
-async function showAll(){shown=null;buildPins();resetView();
+async function showAll(){shown=null;buildPins();if(!introStart())resetView();
  if(IDS.some(k=>!models[k])){showLoad(1);$('#ltxt').textContent='Wheeling them in…'}
- const ms=await Promise.all(IDS.map(k=>fetchGLB(k).catch(()=>null)));if(!overview)return;showLoad(0);
- IDS.forEach((k,i)=>{const m=ms[i];if(!m)return;const sl=SLOT[k]||{z:(i-(IDS.length-1)/2)*.84,s:i%2?1:-1};if(!m.grp.visible){m.grp.visible=true;m.grp.position.set(sl.s*3.4,0,sl.z)}tween(m.grp.position,{x:0,z:sl.z},800)});applyView();render()}
+ const ms=await Promise.all(IDS.map(k=>fetchGLB(k).catch(()=>null)));if(!overview){introState=2;return}showLoad(0);introRun();
+ IDS.forEach((k,i)=>{const m=ms[i];if(!m)return;const sl=slotOf(k,i);if(!m.grp.visible){m.grp.visible=true;m.grp.position.set(sl.s*3.4,0,sl.z);m.grp.rotation.y=sl.r}});layAll(800);applyView();render()}
 function setHash(h){if(location.hash.slice(1)!==h){try{history.replaceState(null,'','#'+h)}catch(e){location.hash=h}}}
 function enterOverview(){setHash('all');overview=true;selCat=selPart=null;showDet=false;editing=false;ctl.autoRotate=true;render();showAll()}
 function enterBike(id,cid,pid){setHash(id);overview=false;cur=id;selCat=cid||null;selPart=pid||null;showDet=false;editing=false;openCat=false;render();showBike(id)}
@@ -1061,7 +1068,21 @@ function tween(obj,to,ms){return new Promise(res=>{const from={};for(const k in 
  const tw={step(now){let p=Math.min(1,(now-t0)/ms);const e=1-Math.pow(1-p,3);for(const k in to)obj[k]=from[k]+(to[k]-from[k])*e;if(p>=1){tweens.delete(tw);res()}}};tweens.add(tw)})}
 function flyTo(target,dist){const dir=cam.position.clone().sub(ctl.target).normalize();const side=Math.abs(target.z)>.02?Math.sign(target.z):(dir.z<0?-1:1);if(dir.z*side<.25){dir.z=.6*side;dir.normalize()}
  const pos=target.clone().add(dir.multiplyScalar(dist));const t=ctl.target;tween(t,{x:target.x,y:target.y,z:target.z},900);tween(cam.position,{x:pos.x,y:pos.y,z:pos.z},900)}
-function resetView(){ctl.autoRotate=true;const t=ctl.target;tween(t,{x:0,y:.5,z:0},900);if(overview){const d=fitD()*1.12;tween(cam.position,{x:Math.sin(.62)*d,y:1.25,z:Math.cos(.62)*d},900);return}const d=fitD();tween(cam.position,{x:.6*d/3.6,y:.95,z:d},900)}
+// The All view is shot like a product hero: a wide lens, low to the floor and close in, looking slightly up.
+// Bike views keep the longer, flatter lens so parts read without distortion.
+const OV={fov:50,az:Math.PI/2,y:.22,ty:.58,k:1.2,kn:.7},BV={fov:32};
+const camF={v:BV.fov};
+function ovPose(scale){const d=fitD(OV.fov)*OV.k*(narrowAll()?OV.kn:1)*(scale||1);return{x:Math.sin(OV.az)*d,y:OV.y+(scale>1?(scale-1)*.9:0),z:Math.cos(OV.az)*d}}
+let introUntil=0;
+function resetView(ms){ms=ms||900;ctl.autoRotate=true;const t=ctl.target;
+ if(overview&&(introState===1||performance.now()<introUntil))return;   // don't fight the opening move
+ if(overview){tween(camF,{v:OV.fov},ms);tween(t,{x:0,y:OV.ty,z:0},ms);tween(cam.position,ovPose(),ms);return}
+ tween(camF,{v:BV.fov},ms);tween(t,{x:0,y:.5,z:0},ms);const d=fitD(BV.fov);tween(cam.position,{x:.6*d/3.6,y:.95,z:d},ms)}
+// the first time the garage opens on All, start high and far and dolly in to the low hero shot
+let introState=0; // 0 not yet, 1 waiting at the far pose for the bikes, 2 done
+function introStart(){if(introState)return false;introState=1;camF.v=OV.fov;cam.fov=OV.fov;cam.updateProjectionMatrix();
+ const p=ovPose(1.9);cam.position.set(p.x,p.y,p.z);ctl.target.set(0,OV.ty+.15,0);return true}
+function introRun(){if(introState!==1)return false;introState=2;introUntil=performance.now()+2650;tween(ctl.target,{x:0,y:OV.ty,z:0},2600);tween(cam.position,ovPose(),2600);return true}
 /* which parts are 'in focus' for the current selection */
 function focusSet(){if(!shown||overview)return null;const B=B_();
  if(selPart){const p=B.part[selPart];const id=shown.parts[selPart].meshes.length?selPart:(p.at||null);return id?new Set([id]):new Set(B.cat[selCat].parts.map(x=>x.id))}
@@ -1069,8 +1090,8 @@ function focusSet(){if(!shown||overview)return null;const B=B_();
 /* fit the key light's shadow frustum to the bikes on show, so shadow texels stay ~1 mm instead of ~3 mm */
 const _sc=[...Array(8)].map(()=>new THREE.Vector3());let _sk='';
 function fitShadow(){const list=overview?Object.values(models):shown?[shown]:Object.values(models);if(!list.length)return;const c=key.shadow.camera;c.position.copy(key.position);c.lookAt(key.target.position);c.updateMatrixWorld();
- let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9,z0=1e9,z1=-1e9;for(const md of list){if(!md.root.visible&&list.length>1)continue;if(!md._lb){md.root.updateMatrixWorld(true);md._lb=new THREE.Box3().setFromObject(md.root).translate(md.root.position.clone().negate())}const b=md._lb,o=md.root.position;let i=0;
-  for(const X of [b.min.x,b.max.x])for(const Y of [b.min.y,b.max.y])for(const Z of [b.min.z,b.max.z]){const v=_sc[i++].set(X+o.x,Y+o.y,Z+o.z).applyMatrix4(c.matrixWorldInverse);x0=Math.min(x0,v.x);x1=Math.max(x1,v.x);y0=Math.min(y0,v.y);y1=Math.max(y1,v.y);z0=Math.min(z0,v.z);z1=Math.max(z1,v.z)}}
+ let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9,z0=1e9,z1=-1e9;for(const md of list){if(!md.root.visible&&list.length>1)continue;const b=md._lb,W=md.grp.matrixWorld;let i=0;
+  for(const X of [b.min.x,b.max.x])for(const Y of [b.min.y,b.max.y])for(const Z of [b.min.z,b.max.z]){const v=_sc[i++].set(X,Y,Z).applyMatrix4(W).applyMatrix4(c.matrixWorldInverse);x0=Math.min(x0,v.x);x1=Math.max(x1,v.x);y0=Math.min(y0,v.y);y1=Math.max(y1,v.y);z0=Math.min(z0,v.z);z1=Math.max(z1,v.z)}}
  const m=.12,k=[x0,x1,y0,y1,z0,z1].map(v=>v.toFixed(2)).join();if(k===_sk)return;_sk=k;Object.assign(c,{left:x0-m,right:x1+m,bottom:y0-m,top:y1+m,near:Math.max(.05,-z1-.6),far:-z0+.6});c.updateProjectionMatrix()}
 function applyView(){const fs=overview?null:focusSet();const list=overview?Object.values(models):shown?[shown]:[];
  for(const md of list)md.root.traverse(o=>{if(!o.isMesh)return;const m=o.material,b=o.userData.base;const inF=!fs||(o.userData.part&&fs.has(o.userData.part));
@@ -1085,7 +1106,7 @@ function choose(cid,pid){const prevCat=selCat;selCat=cid;selPart=pid;editing=fal
  if(shown&&(cid||pid)){ctl.autoRotate=false;let box=null;
   if(pid){const p=B_().part[pid];const id=shown.parts[pid].meshes.length?pid:p.at;if(id&&shown.parts[id].box)box=shown.parts[id].box}
   if(!box&&cid&&shown.pins[cid])box=shown.pins[cid].box;
-  if(box){const c=box.getCenter(new THREE.Vector3()),s=box.getSize(new THREE.Vector3()).length();flyTo(c,(pid?Math.max(1.1,s*2.2):Math.max(1.9,s*1.7))*fitD()/3.6)}}
+  if(box){const c=box.getCenter(new THREE.Vector3()),s=box.getSize(new THREE.Vector3()).length();flyTo(c,(pid?Math.max(1.1,s*2.2):Math.max(1.9,s*1.7))*fitD(BV.fov)/3.6)}}
  else resetView();render()}
 
 /* pins: one per category */
@@ -1126,12 +1147,17 @@ let lockY=null;
 function settle(){const bt=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--bt'))||0;lockY=bt||null;if(bt&&Math.abs(scrollY-bt)>.5)scrollTo(0,bt)}
 addEventListener('scroll',()=>{if(lockY!=null&&Math.abs(scrollY-lockY)>.5)scrollTo(0,lockY)},{passive:true});
 function size(){settle();const{w,H,top,lim}=frame();R.setSize(w,H,false);composer.setPixelRatio(R.getPixelRatio());composer.setSize(w,H);if(REFL){const pr=R.getPixelRatio();reflRT.setSize(Math.max(1,w*pr/2|0),Math.max(1,H*pr/2|0));reflA.setSize(Math.max(1,w*pr/5|0),Math.max(1,H*pr/5|0));reflB.setSize(Math.max(1,w*pr/5|0),Math.max(1,H*pr/5|0))}ptDirty();
- cam.aspect=w/H;cam.setViewOffset(w,H,0,H/2-(top+lim/2),w,H)}
-const fitD=()=>{const t=Math.tan(THREE.MathUtils.degToRad(cam.fov/2)),{w,H,lim}=frame();
- return Math.max(3.2,1.08*H/(t*w),.72*H/(t*Math.max(lim-70,.3*innerHeight)))};
+ cam.aspect=w/H;cam.setViewOffset(w,H,0,H/2-(top+lim/2),w,H);
+ if(typeof overview!=='undefined'&&overview&&laidNarrow!==null&&laidNarrow!==narrowAll()){layAll(600);resetView(600)}}
+const fitD=fov=>{const t=Math.tan(THREE.MathUtils.degToRad((fov||cam.fov)/2)),{w,H,lim}=frame(),k=Math.tan(THREE.MathUtils.degToRad(BV.fov/2))/t;
+ return Math.max(3.2*k,1.08*H/(t*w),.72*H/(t*Math.max(lim-70,.3*innerHeight)))};
 addEventListener('resize',size);addEventListener('pageshow',size);if(window.ResizeObserver)new ResizeObserver(()=>size()).observe(canvas);size();
 const clock=new THREE.Clock();let lastLit=-1;
-R.setAnimationLoop(now=>{for(const t of [...tweens])t.step(performance.now());if(lit.v!==lastLit){lastLit=lit.v;applyLit()}const dt=clock.getDelta();ctl.update();fitShadow();updateGlow();bakeCS();if(!ptFrame()){renderRefl();composer.render()}placePins()});
+R.setAnimationLoop(now=>{for(const t of [...tweens])t.step(performance.now());if(lit.v!==lastLit){lastLit=lit.v;applyLit()}const dt=clock.getDelta();
+ if(Math.abs(cam.fov-camF.v)>1e-3){cam.fov=camF.v;cam.updateProjectionMatrix()}
+ // the camera may go low, but never through the floor
+ {const dd=cam.position.distanceTo(ctl.target);ctl.maxPolarAngle=Math.min(Math.PI*.6,Math.acos(Math.max(-1,Math.min(1,(.06-ctl.target.y)/Math.max(dd,.01)))))}
+ ctl.update();fitShadow();updateGlow();bakeCS();if(!ptFrame()){renderRefl();composer.render()}placePins()});
 
 
 /* ---------- theme + bike lights ---------- */
