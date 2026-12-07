@@ -15,7 +15,7 @@ const RETRY_LOGIN_MS = 30 * 60 * 1000, MAX_POINTS = 25000, MAX_TRIPS = 5000, TRI
 export const store = () => getStore({ name: "garage", consistency: "strong" })
 
 type Sess = { accessToken: string; uid: string; client: string; expiry: number; bikeId: number | string }
-export type Reading = { configured: true; connected: true; fetchedAt: number; km: number | null; battery: number | null; range: number | null; health: number | null; seenAt: string | null }
+export type Reading = { configured: true; connected: true; fetchedAt: number; km: number | null; battery: number | null; range: number | null; health: number | null; seenAt: string | null; inserted: boolean | null }
 // one battery log point: [time ms, odometer km, battery %]
 export type Point = [number, number, number]
 // one Cowboy trip: start and end time (ms), km, and battery % at start and end when Cowboy reports them
@@ -59,6 +59,8 @@ function summarise(bike: any): Reading {
     range: charge != null && fullOrNow != null ? Math.round((charge / 100) * fullOrNow) : null,
     health: now != null && full ? Math.round((now / full) * 100) : null,
     seenAt: typeof bike.seen_at === "string" ? bike.seen_at : null,
+    // false while the battery is out of the bike (usually on charge); its charge can't be read then
+    inserted: typeof bike.battery_inserted === "boolean" ? bike.battery_inserted : null,
   }
 }
 
