@@ -1041,8 +1041,8 @@ function build(id,root){const B=BIKES[id];if(B.tint)root.traverse(o=>{if(!o.isMe
 let shown=null;
 // All view: the bikes stand side by side, nearly parallel, pointing at the camera (a hint of toe-in);
 // the low, wide lens between them does the rest
-const SLOT={canyon:{x:0,z:-.56,r:0,s:-1},cowboy:{x:0,z:.56,r:0,s:1}};
-const SLOT_N={canyon:{x:0,z:-.4,r:0,s:-1},cowboy:{x:0,z:.4,r:0,s:1}};
+const SLOT={canyon:{x:0,z:-.46,r:0,s:-1},cowboy:{x:0,z:.46,r:0,s:1}};
+const SLOT_N={canyon:{x:0,z:-.34,r:0,s:-1},cowboy:{x:0,z:.34,r:0,s:1}};
 const narrowAll=()=>{const{w,H}=frame();return w/H<.9};
 let laidNarrow=null;
 function slotOf(k,i){const t=(narrowAll()?SLOT_N:SLOT)[k];return t||{x:0,z:(i-(IDS.length-1)/2)*.84,r:0,s:i%2?1:-1}}
@@ -1070,10 +1070,10 @@ function flyTo(target,dist){const dir=cam.position.clone().sub(ctl.target).norma
  const pos=target.clone().add(dir.multiplyScalar(dist));const t=ctl.target;tween(t,{x:target.x,y:target.y,z:target.z},900);tween(cam.position,{x:pos.x,y:pos.y,z:pos.z},900)}
 // The All view is shot like a product hero: a wide lens, low to the floor and close in, looking slightly up.
 // Bike views keep the longer, flatter lens so parts read without distortion.
-const OV={fov:80,az:Math.PI/2,y:.18,ty:.56,d:1.42},BV={fov:32};
+const OV={fov:92,az:Math.PI/2,y:.15,ty:.56,d:1.18},BV={fov:32};
 const camF={v:BV.fov};
 // distance: close in, but far enough that both bikes fit across the screen (half pair width ~ spacing + half a bar)
-function ovDist(){const hw=(narrowAll()?.4:.56)+.38,ht=Math.tan(THREE.MathUtils.degToRad(OV.fov/2))*cam.aspect;return Math.max(OV.d,.5+hw/ht)}
+function ovDist(){const hw=(narrowAll()?.34:.46)+.38,ht=Math.tan(THREE.MathUtils.degToRad(OV.fov/2))*cam.aspect;return Math.max(OV.d,.5+hw*(narrowAll()?.74:1)/ht)}   // phones: let the outer edges of the front wheels crop a little
 function ovPose(scale){const d=ovDist()*(scale||1);return{x:Math.sin(OV.az)*d,y:OV.y+(scale>1?(scale-1)*.9:0),z:Math.cos(OV.az)*d}}
 let introUntil=0;
 function resetView(ms){ms=ms||900;ctl.autoRotate=true;const t=ctl.target;
