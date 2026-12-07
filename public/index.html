@@ -816,7 +816,11 @@ const R=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});
 R.setPixelRatio(Math.min(devicePixelRatio,2));R.toneMapping=THREE.NeutralToneMapping;R.toneMappingExposure=1;R.setClearColor(0x000000,0);R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFShadowMap;
 const scene=new THREE.Scene();scene.environment=new THREE.PMREMGenerator(R).fromScene(new RoomEnvironment(),.04).texture;scene.environmentIntensity=.8;
 const cam=new THREE.PerspectiveCamera(32,1,.05,50);cam.position.set(.6,.9,3.4);
-const ctl=new OrbitControls(cam,canvas);ctl.target.set(0,.5,0);ctl.enableDamping=true;ctl.dampingFactor=.08;ctl.minDistance=.45;ctl.maxDistance=16;ctl.maxPolarAngle=Math.PI*.52;ctl.autoRotate=true;ctl.autoRotateSpeed=.6;ctl.enablePan=true;ctl.screenSpacePanning=true;ctl.panSpeed=.8;ctl.addEventListener('change',()=>{const t=ctl.target,cx=Math.max(-1.6,Math.min(1.6,t.x)),cy=Math.max(.05,Math.min(1.3,t.y)),cz=Math.max(-1.2,Math.min(1.2,t.z));if(cx!==t.x||cy!==t.y||cz!==t.z){const d=new THREE.Vector3(cx-t.x,cy-t.y,cz-t.z);t.add(d);cam.position.add(d)}});['gesturestart','gesturechange','gestureend'].forEach(e=>document.addEventListener(e,ev=>ev.preventDefault(),{passive:false}));{const act=new Map(),fwd=e=>canvas.dispatchEvent(new PointerEvent('pointerdown',{pointerId:e.pointerId,pointerType:'touch',isPrimary:e.isPrimary,clientX:e.clientX,clientY:e.clientY,screenX:e.screenX,screenY:e.screenY,button:0,buttons:1,width:e.width,height:e.height,pressure:e.pressure||.5,bubbles:true,cancelable:true}));document.addEventListener('pointerdown',e=>{if(e.pointerType!=='touch'||!e.isTrusted)return;act.set(e.pointerId,{e,off:!!(e.target.closest&&e.target.closest('#pins')),sent:false});if(act.size>1)for(const v of act.values())if(v.off&&!v.sent){v.sent=true;try{fwd(v.e)}catch(_){}}},true);let eat=0;const pass=e=>{const v=act.get(e.pointerId);if(!v||!v.sent||e.target===canvas)return;canvas.dispatchEvent(new PointerEvent(e.type,{pointerId:e.pointerId,pointerType:'touch',isPrimary:e.isPrimary,clientX:e.clientX,clientY:e.clientY,screenX:e.screenX,screenY:e.screenY,button:0,buttons:e.type==='pointermove'?1:0,bubbles:true,cancelable:true}));if(e.type!=='pointermove')eat=performance.now()};document.addEventListener('pointermove',pass,true);const end=e=>{pass(e);act.delete(e.pointerId)};document.addEventListener('pointerup',end,true);document.addEventListener('pointercancel',end,true);document.addEventListener('click',e=>{if(performance.now()-eat<400){e.stopPropagation();e.preventDefault()}},true)}['touchstart','touchmove'].forEach(t=>document.addEventListener(t,ev=>{if(ev.touches.length>1||(ev.scale&&ev.scale!==1))ev.preventDefault()},{passive:false}));if(window.visualViewport){const vm=document.querySelector('meta[name=viewport]'),base=vm.content;visualViewport.addEventListener('resize',()=>{if(visualViewport.scale>1.01){vm.content=base.replace('maximum-scale=1','maximum-scale=1.0001');requestAnimationFrame(()=>vm.content=base)}})}{let lt=0;document.addEventListener('touchend',ev=>{const n=performance.now();if(n-lt<300&&!ev.target.closest('button,a,input,.pin'))ev.preventDefault();lt=n},{passive:false})}
+const ctl=new OrbitControls(cam,canvas);ctl.target.set(0,.5,0);ctl.enableDamping=true;ctl.dampingFactor=.08;ctl.minDistance=.45;ctl.maxDistance=16;ctl.maxPolarAngle=Math.PI*.52;ctl.autoRotate=false;ctl.autoRotateSpeed=.6;ctl.enablePan=true;ctl.screenSpacePanning=true;ctl.panSpeed=.8;ctl.addEventListener('change',()=>{const t=ctl.target,cx=Math.max(-1.6,Math.min(1.6,t.x)),cy=Math.max(.05,Math.min(1.3,t.y)),cz=Math.max(-1.2,Math.min(1.2,t.z));if(cx!==t.x||cy!==t.y||cz!==t.z){const d=new THREE.Vector3(cx-t.x,cy-t.y,cz-t.z);t.add(d);cam.position.add(d)}});['gesturestart','gesturechange','gestureend'].forEach(e=>document.addEventListener(e,ev=>ev.preventDefault(),{passive:false}));
+{let d0=0;const off=new THREE.Vector3();
+ document.addEventListener('gesturestart',e=>{d0=cam.position.distanceTo(ctl.target)},{passive:true});
+ document.addEventListener('gesturechange',e=>{if(!d0||!e.scale)return;const d=Math.max(ctl.minDistance,Math.min(ctl.maxDistance,d0/e.scale));
+  off.copy(cam.position).sub(ctl.target).setLength(d);cam.position.copy(ctl.target).add(off);lastInput=performance.now()},{passive:true})}{const act=new Map(),fwd=e=>canvas.dispatchEvent(new PointerEvent('pointerdown',{pointerId:e.pointerId,pointerType:'touch',isPrimary:e.isPrimary,clientX:e.clientX,clientY:e.clientY,screenX:e.screenX,screenY:e.screenY,button:0,buttons:1,width:e.width,height:e.height,pressure:e.pressure||.5,bubbles:true,cancelable:true}));document.addEventListener('pointerdown',e=>{if(e.pointerType!=='touch'||!e.isTrusted)return;act.set(e.pointerId,{e,off:!!(e.target.closest&&e.target.closest('#pins')),sent:false});if(act.size>1)for(const v of act.values())if(v.off&&!v.sent){v.sent=true;try{fwd(v.e)}catch(_){}}},true);let eat=0;const pass=e=>{const v=act.get(e.pointerId);if(!v||!v.sent||e.target===canvas)return;canvas.dispatchEvent(new PointerEvent(e.type,{pointerId:e.pointerId,pointerType:'touch',isPrimary:e.isPrimary,clientX:e.clientX,clientY:e.clientY,screenX:e.screenX,screenY:e.screenY,button:0,buttons:e.type==='pointermove'?1:0,bubbles:true,cancelable:true}));if(e.type!=='pointermove')eat=performance.now()};document.addEventListener('pointermove',pass,true);const end=e=>{pass(e);act.delete(e.pointerId)};document.addEventListener('pointerup',end,true);document.addEventListener('pointercancel',end,true);document.addEventListener('click',e=>{if(performance.now()-eat<400){e.stopPropagation();e.preventDefault()}},true)}['touchstart','touchmove'].forEach(t=>document.addEventListener(t,ev=>{if(ev.touches.length>1||(ev.scale&&ev.scale!==1))ev.preventDefault()},{passive:false}));if(window.visualViewport){const vm=document.querySelector('meta[name=viewport]'),base=vm.content;visualViewport.addEventListener('resize',()=>{if(visualViewport.scale>1.01){vm.content=base.replace('maximum-scale=1','maximum-scale=1.0001');requestAnimationFrame(()=>vm.content=base)}})}{let lt=0;document.addEventListener('touchend',ev=>{const n=performance.now();if(n-lt<300&&!ev.target.closest('button,a,input,.pin'))ev.preventDefault();lt=n},{passive:false})}
 const DESKTOP=matchMedia('(pointer:fine)').matches&&!/iPhone|iPad|Android/i.test(navigator.userAgent);
 // Everything renders through the composer onto a transparent canvas: the page draws the background, so it always matches Safari's bars.
 const composer=new EffectComposer(R,new THREE.WebGLRenderTarget(1,1,{type:THREE.HalfFloatType,samples:DESKTOP?4:2}));composer.addPass(new RenderPass(scene,cam));
@@ -981,10 +985,13 @@ function ptBuild(){const pt=PT.pt,S=PT.scene,vis=Object.keys(models).filter(k=>m
  PT.sig=sig;PT.lsig=lsig}
 // the turntable settles after a while without input, so the still has a chance to develop; any input starts it again
 let lastInput=performance.now();
-for(const ev of ['pointerdown','wheel'])canvas.addEventListener(ev,()=>{lastInput=performance.now();if(PT.rest){PT.rest=false;ctl.autoRotate=true;ctl.autoRotateSpeed=.6}},{passive:true});
+// the turntable only starts after 10 s without input; in light mode it then turns for a while and settles for the still
+let spinOK=true;const SPIN_AFTER=10000;
+function poke(){lastInput=performance.now();stopCamTweens();if(PT.rest){PT.rest=false;ctl.autoRotateSpeed=.6}}
+for(const ev of ['pointerdown','wheel','gesturestart'])(ev==='gesturestart'?document:canvas).addEventListener(ev,poke,{passive:true});
 const near=(a,b)=>{for(let i=0;i<16;i++)if(Math.abs(a.elements[i]-b.elements[i])>1e-5)return false;return true};
 function ptFrame(){if(!PT.on||PT.failed)return false;PT.drew=false;
- if(!dark&&ctl.autoRotate&&!selCat&&!selPart&&performance.now()-lastInput>7000){ctl.autoRotateSpeed*=.97;if(ctl.autoRotateSpeed<.02){ctl.autoRotate=false;ctl.autoRotateSpeed=.6;PT.rest=true}}
+ if(!dark&&ctl.autoRotate&&!selCat&&!selPart&&performance.now()-lastInput>SPIN_AFTER+15000){ctl.autoRotateSpeed*=.97;if(ctl.autoRotateSpeed<.02){ctl.autoRotate=false;ctl.autoRotateSpeed=.6;PT.rest=true}}
  if(!near(PT.camM,cam.matrixWorld)||!near(PT.projM,cam.projectionMatrix)){PT.camM.copy(cam.matrixWorld);PT.projM.copy(cam.projectionMatrix);ptDirty()}
  if(!ptReady()||performance.now()-PT.still<1200)return false;
  if(!PT.lib){PT.loading??=import('three-gpu-pathtracer').then(m=>{PT.lib=m}).catch(e=>{PT.failed=true;console.warn('path tracer',e)});return false}
@@ -1041,8 +1048,8 @@ function build(id,root){const B=BIKES[id];if(B.tint)root.traverse(o=>{if(!o.isMe
 let shown=null;
 // All view: the bikes stand side by side, nearly parallel, pointing at the camera (a hint of toe-in);
 // the low, wide lens between them does the rest
-const SLOT={canyon:{x:0,z:-.46,r:0,s:-1},cowboy:{x:0,z:.46,r:0,s:1}};
-const SLOT_N={canyon:{x:0,z:-.34,r:0,s:-1},cowboy:{x:0,z:.34,r:0,s:1}};
+const SLOT={canyon:{x:0,z:-.51,r:0,s:-1},cowboy:{x:0,z:.51,r:0,s:1}};
+const SLOT_N={canyon:{x:0,z:-.37,r:0,s:-1},cowboy:{x:0,z:.37,r:0,s:1}};
 const narrowAll=()=>{const{w,H}=frame();return w/H<.9};
 let laidNarrow=null;
 function slotOf(k,i){const t=(narrowAll()?SLOT_N:SLOT)[k];return t||{x:0,z:(i-(IDS.length-1)/2)*.84,r:0,s:i%2?1:-1}}
@@ -1061,22 +1068,23 @@ async function showAll(){shown=null;buildPins();if(!introStart())resetView();
  const ms=await Promise.all(IDS.map(k=>fetchGLB(k).catch(()=>null)));if(!overview){introState=2;return}showLoad(0);introRun();
  IDS.forEach((k,i)=>{const m=ms[i];if(!m)return;const sl=slotOf(k,i);if(!m.grp.visible){m.grp.visible=true;m.grp.position.set(sl.s*3.4,0,sl.z);m.grp.rotation.y=sl.r}});layAll(800);applyView();render()}
 function setHash(h){if(location.hash.slice(1)!==h){try{history.replaceState(null,'','#'+h)}catch(e){location.hash=h}}}
-function enterOverview(){setHash('all');overview=true;selCat=selPart=null;showDet=false;editing=false;ctl.autoRotate=true;render();showAll()}
+function enterOverview(){setHash('all');overview=true;selCat=selPart=null;showDet=false;editing=false;spinOK=true;render();showAll()}
 function enterBike(id,cid,pid){setHash(id);overview=false;cur=id;selCat=cid||null;selPart=pid||null;showDet=false;editing=false;openCat=false;render();showBike(id)}
 const tweens=new Set();
+function stopCamTweens(){for(const t of [...tweens])if(t.obj===cam.position||t.obj===ctl.target)tweens.delete(t);introUntil=0}
 function tween(obj,to,ms){return new Promise(res=>{const from={};for(const k in to)from[k]=obj[k];const t0=performance.now();
- const tw={step(now){let p=Math.min(1,(now-t0)/ms);const e=1-Math.pow(1-p,3);for(const k in to)obj[k]=from[k]+(to[k]-from[k])*e;if(p>=1){tweens.delete(tw);res()}}};tweens.add(tw)})}
+ const tw={obj,step(now){let p=Math.min(1,(now-t0)/ms);const e=1-Math.pow(1-p,3);for(const k in to)obj[k]=from[k]+(to[k]-from[k])*e;if(p>=1){tweens.delete(tw);res()}}};tweens.add(tw)})}
 function flyTo(target,dist){const dir=cam.position.clone().sub(ctl.target).normalize();const side=Math.abs(target.z)>.02?Math.sign(target.z):(dir.z<0?-1:1);if(dir.z*side<.25){dir.z=.6*side;dir.normalize()}
  const pos=target.clone().add(dir.multiplyScalar(dist));const t=ctl.target;tween(t,{x:target.x,y:target.y,z:target.z},900);tween(cam.position,{x:pos.x,y:pos.y,z:pos.z},900)}
 // The All view is shot like a product hero: a wide lens, low to the floor and close in, looking slightly up.
 // Bike views keep the longer, flatter lens so parts read without distortion.
-const OV={fov:92,az:Math.PI/2,y:.15,ty:.56,d:1.18},BV={fov:32};
+const OV={fov:86,az:Math.PI/2,y:.165,ty:.56,d:1.3},BV={fov:32};
 const camF={v:BV.fov};
 // distance: close in, but far enough that both bikes fit across the screen (half pair width ~ spacing + half a bar)
-function ovDist(){const hw=(narrowAll()?.34:.46)+.38,ht=Math.tan(THREE.MathUtils.degToRad(OV.fov/2))*cam.aspect;return Math.max(OV.d,.5+hw*(narrowAll()?.74:1)/ht)}   // phones: let the outer edges of the front wheels crop a little
+function ovDist(){const hw=(narrowAll()?.37:.51)+.38,ht=Math.tan(THREE.MathUtils.degToRad(OV.fov/2))*cam.aspect;return Math.max(OV.d,.5+hw*(narrowAll()?.8:1)/ht)}   // phones: let the outer edges of the front wheels crop a little
 function ovPose(scale){const d=ovDist()*(scale||1);return{x:Math.sin(OV.az)*d,y:OV.y+(scale>1?(scale-1)*.9:0),z:Math.cos(OV.az)*d}}
 let introUntil=0;
-function resetView(ms){ms=ms||900;ctl.autoRotate=true;const t=ctl.target;
+function resetView(ms){ms=ms||900;spinOK=true;lastInput=Math.max(lastInput,performance.now()+ms);const t=ctl.target;
  if(overview&&(introState===1||performance.now()<introUntil))return;   // don't fight the opening move
  if(overview){tween(camF,{v:OV.fov},ms);tween(t,{x:0,y:OV.ty,z:0},ms);tween(cam.position,ovPose(),ms);return}
  tween(camF,{v:BV.fov},ms);tween(t,{x:0,y:.5,z:0},ms);const d=fitD(BV.fov);tween(cam.position,{x:.6*d/3.6,y:.95,z:d},ms)}
@@ -1084,7 +1092,7 @@ function resetView(ms){ms=ms||900;ctl.autoRotate=true;const t=ctl.target;
 let introState=0; // 0 not yet, 1 waiting at the far pose for the bikes, 2 done
 function introStart(){if(introState)return false;introState=1;camF.v=OV.fov;cam.fov=OV.fov;cam.updateProjectionMatrix();
  const p=ovPose(1.9);cam.position.set(p.x,p.y,p.z);ctl.target.set(0,OV.ty+.15,0);return true}
-function introRun(){if(introState!==1)return false;introState=2;introUntil=performance.now()+2650;tween(ctl.target,{x:0,y:OV.ty,z:0},2600);tween(cam.position,ovPose(),2600);return true}
+function introRun(){if(introState!==1)return false;introState=2;introUntil=performance.now()+2650;lastInput=introUntil;tween(ctl.target,{x:0,y:OV.ty,z:0},2600);tween(cam.position,ovPose(),2600);return true}
 /* which parts are 'in focus' for the current selection */
 function focusSet(){if(!shown||overview)return null;const B=B_();
  if(selPart){const p=B.part[selPart];const id=shown.parts[selPart].meshes.length?selPart:(p.at||null);return id?new Set([id]):new Set(B.cat[selCat].parts.map(x=>x.id))}
@@ -1105,7 +1113,7 @@ function paint(o){const m=o.material,b=o.userData.base,g=o.userData.glow;if(!m.e
  else if(keyOn&&o.userData.kc!=null){m.emissive.setHex(o.userData.kc);m.emissiveIntensity=dark?.45:.6}
  else{m.emissive.setHex(b.em);m.emissiveIntensity=b.ei}}
 function choose(cid,pid){const prevCat=selCat;selCat=cid;selPart=pid;editing=false;if(cid!==prevCat)openCat=false;applyView();
- if(shown&&(cid||pid)){ctl.autoRotate=false;let box=null;
+ if(shown&&(cid||pid)){spinOK=false;let box=null;
   if(pid){const p=B_().part[pid];const id=shown.parts[pid].meshes.length?pid:p.at;if(id&&shown.parts[id].box)box=shown.parts[id].box}
   if(!box&&cid&&shown.pins[cid])box=shown.pins[cid].box;
   if(box){const c=box.getCenter(new THREE.Vector3()),s=box.getSize(new THREE.Vector3()).length();flyTo(c,(pid?Math.max(1.1,s*2.2):Math.max(1.9,s*1.7))*fitD(BV.fov)/3.6)}}
@@ -1131,15 +1139,14 @@ function placePins(){if(!shown||overview)return;const w=canvas.clientWidth,h=can
 
 /* click on model */
 const ray=new THREE.Raycaster(),ndc=new THREE.Vector2();let down=null;
-// after you turn or zoom by hand, the turntable waits 30 s of no input before it starts again
-let manualAt=0,resumeT=0;function manualTurn(){manualAt=performance.now();ctl.autoRotate=false;clearTimeout(resumeT);resumeT=setTimeout(()=>{if(!selCat&&!selPart&&performance.now()-manualAt>=29900)ctl.autoRotate=true},30000)}
+function manualTurn(){lastInput=performance.now()}
 canvas.addEventListener('wheel',manualTurn,{passive:true});
-canvas.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY];ctl.autoRotate=false});
+canvas.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY]});
 canvas.addEventListener('pointerup',e=>{if(!down||(!shown&&!overview))return;const moved=Math.hypot(e.clientX-down[0],e.clientY-down[1]);down=null;if(moved>5){manualTurn();return}
  {const cr=canvas.getBoundingClientRect();ndc.set((e.clientX-cr.left)/cr.width*2-1,-((e.clientY-cr.top)/cr.height)*2+1)}ray.setFromCamera(ndc,cam);
- if(overview){let best=null;for(const k in models){const m=models[k];if(!m.grp.visible)continue;const h=ray.intersectObject(m.root,true)[0];if(h&&(!best||h.distance<best.d))best={k,d:h.distance}}if(best)enterBike(best.k);else ctl.autoRotate=true;return}
+ if(overview){let best=null;for(const k in models){const m=models[k];if(!m.grp.visible)continue;const h=ray.intersectObject(m.root,true)[0];if(h&&(!best||h.distance<best.d))best={k,d:h.distance}}if(best)enterBike(best.k);return}
  const hits=ray.intersectObject(shown.root,true).filter(h=>h.object.material.opacity>.5);
- const hit=hits.find(h=>h.object.userData.part);if(hit){const pid=hit.object.userData.part;choose(B_().catOf[pid],pid)}else if(selPart)choose(selCat,null);else if(selCat)choose(null,null);else ctl.autoRotate=true});
+ const hit=hits.find(h=>h.object.userData.part);if(hit){const pid=hit.object.userData.part;choose(B_().catOf[pid],pid)}else if(selPart)choose(selCat,null);else if(selCat)choose(null,null)});
 
 // The canvas can be taller than the screen (behind Safari's bars). frame() gives the band the bike is centred in:
 // from the top of the visible screen to just above the dock, in canvas pixels.
@@ -1157,6 +1164,7 @@ addEventListener('resize',size);addEventListener('pageshow',size);if(window.Resi
 const clock=new THREE.Clock();let lastLit=-1;
 R.setAnimationLoop(now=>{for(const t of [...tweens])t.step(performance.now());if(lit.v!==lastLit){lastLit=lit.v;applyLit()}const dt=clock.getDelta();
  if(Math.abs(cam.fov-camF.v)>1e-3){cam.fov=camF.v;cam.updateProjectionMatrix()}
+ ctl.autoRotate=spinOK&&!selCat&&!selPart&&!PT.rest&&performance.now()-lastInput>SPIN_AFTER;
  // the camera may go low, but never through the floor
  {const dd=cam.position.distanceTo(ctl.target);ctl.maxPolarAngle=Math.min(Math.PI*.6,Math.acos(Math.max(-1,Math.min(1,(.06-ctl.target.y)/Math.max(dd,.01)))))}
  ctl.update();fitShadow();updateGlow();bakeCS();if(!ptFrame()){renderRefl();composer.render()}placePins()});
