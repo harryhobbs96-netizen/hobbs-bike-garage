@@ -1205,7 +1205,7 @@ function rigBattery(){if(battRig)return battRig;const m=models.cowboy,P=m&&m.par
  const rubber=new THREE.MeshStandardMaterial({color:0x111111,roughness:.75,metalness:0});
  const ledM=new THREE.MeshStandardMaterial({color:0x0f2a14,emissive:0x2fe06a,emissiveIntensity:1.5,roughness:.4});
  battRig={m,pivot,ms,home:c.clone(),back,lift,outs,qOut,lo,hi,chg,rubber,ledM,lbIn:m._lb.clone(),spot:null,from:null,mv:{v:1}};return battRig}
-// The charging port is at the top of the rear-light strip on the back of the pack. A plug sits in it, and the cable
+// The charging port is at the top of the pack on the face opposite the rear light. A plug sits in it, and the cable
 // hangs down to the floor, runs a short way and drops into a flush floor socket. A small charge light sits on the plug.
 function buildCharger(R,key){const S=BSPOT[key],s=S.s,g=R.m.grp;R.chg.clear();g.updateMatrixWorld(true);
  const strip=R.ms.filter(o=>/tail.?light/i.test(o.name||''));if(!strip.length)return;
@@ -1213,19 +1213,18 @@ function buildCharger(R,key){const S=BSPOT[key],s=S.s,g=R.m.grp;R.chg.clear();g.
  const toG=p=>g.worldToLocal(p.clone());
  const sc=toG(sb.getCenter(new THREE.Vector3())),top=toG(new THREE.Vector3(0,sb.max.y,0).setX(sb.getCenter(new THREE.Vector3()).x).setZ(sb.getCenter(new THREE.Vector3()).z));
  const mid=toG(R.pivot.getWorldPosition(new THREE.Vector3()));
- const dir=new THREE.Vector3(sc.x-mid.x,0,sc.z-mid.z).normalize();          // straight out of the pack's rear face
- const port=new THREE.Vector3(sc.x,top.y-.014,sc.z);
+ // mirror the rear-light strip through the pack's centre line: same height, opposite face
+ const back=new THREE.Vector3(sc.x-mid.x,0,sc.z-mid.z),depth=back.length(),dir=back.normalize().negate();
+ const port=new THREE.Vector3(mid.x,top.y-.014,mid.z).addScaledVector(dir,depth);
  const plugQ=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),dir);
  const plug=new THREE.Mesh(new THREE.CylinderGeometry(.0085,.0095,.03,16),R.rubber);plug.quaternion.copy(plugQ);plug.position.copy(port).addScaledVector(dir,.012);plug.castShadow=true;R.chg.add(plug);
  const led=new THREE.Mesh(new THREE.SphereGeometry(.005,16,12),R.ledM);led.position.copy(port).addScaledVector(dir,.016).add(new THREE.Vector3(0,.011,0));R.chg.add(led);
- // the cable: out of the plug, a soft bend down, along the floor, into the socket
+ // the cable: out of the plug in a loose loop, hanging down beside the pack, then a gentle sweep along the floor into the socket
  const side=new THREE.Vector3(-dir.z,0,dir.x).multiplyScalar(s);
- const a=port.clone().addScaledVector(dir,.028);
- const floorAt=(d,l)=>new THREE.Vector3(port.x,0,port.z).addScaledVector(dir,d).addScaledVector(side,l);
- const sock=floorAt(.34,.1);
- const curve=new THREE.CatmullRomCurve3([a,a.clone().addScaledVector(dir,.045).add(new THREE.Vector3(0,-.04,0)),
-  floorAt(.1,.0).setY(port.y*.45),floorAt(.13,.02).setY(.03),floorAt(.17,.04).setY(.0045),floorAt(.27,.08).setY(.0045),
-  sock.clone().addScaledVector(dir,-.025).setY(.0045),sock.clone().addScaledVector(dir,-.006).setY(.003),sock.clone().setY(.0006)],false,'catmullrom',.4);
+ const at=(d,l,y)=>new THREE.Vector3(port.x,y,port.z).addScaledVector(dir,d).addScaledVector(side,l);
+ const sock=at(.3,.025,0);
+ const curve=new THREE.CatmullRomCurve3([port.clone().addScaledVector(dir,.026),at(.06,0,port.y-.035),at(.085,.002,port.y*.55),at(.095,.004,.07),
+  at(.12,.008,.0045),at(.2,.018,.0045),sock.clone().addScaledVector(dir,-.03).setY(.0045),sock.clone().addScaledVector(dir,-.007).setY(.003),sock.clone().setY(.0006)],false,'centripetal');
  const cable=new THREE.Mesh(new THREE.TubeGeometry(curve,120,.0042,8,false),R.rubber);cable.castShadow=cable.receiveShadow=true;R.chg.add(cable);
  // the socket: a dark recess with a thin brushed ring, flush with the floor
  const hole=new THREE.Mesh(new THREE.CircleGeometry(.014,32),new THREE.MeshBasicMaterial({color:0x050505}));hole.rotation.x=-Math.PI/2;hole.position.set(sock.x,.0012,sock.z);R.chg.add(hole);
