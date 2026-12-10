@@ -112,7 +112,7 @@ h1{margin:0;font:400 27px/1 var(--serif);letter-spacing:-.01em}
 .cg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 10px}
 .cg button{display:flex;align-items:center;gap:7px;min-height:24px;padding:0;border:0;background:none;font:10.5px var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--ink);text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cg button:hover{color:var(--mute)}
-:root.ro .ride,:root.ro .ok-b,:root.ro [data-edit],:root.ro [data-clear],:root.ro [data-del],:root.ro #addf,:root.ro .addh{display:none!important}
+:root.ro .ride,:root.ro [data-edit],:root.ro [data-clear],:root.ro [data-del],:root.ro #addf,:root.ro .addh{display:none!important}
 .lnkm[data-clear]{color:var(--mute)}.lnkm.arm{color:var(--bad)!important}.lnkm[data-clear]:hover{color:var(--bad)}
 .lnkm{border:0;background:none;padding:2px 0;font:11px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}.lnkm:hover{color:var(--ink)}
 
@@ -143,7 +143,13 @@ h3{margin:14px 0 4px;font:11px var(--mono);letter-spacing:.06em;text-transform:u
 .tn{flex:1;font-weight:500;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tn button{all:unset;cursor:pointer}.tn button:hover{text-decoration:underline;text-underline-offset:3px}
 .tl{font:10.5px var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--mute);white-space:nowrap}
 .tl.soon{color:var(--acc)}.tl.over{color:var(--bad)}
-.ok-b{flex:none;width:24px;height:24px;margin:-4px -2px -4px 0;display:grid;place-items:center;border:1px dotted var(--mute);border-radius:50%;background:none;color:var(--mute);padding:0}
+.ok-b{flex:none;position:relative;width:26px;height:26px;margin:-5px -3px -5px 2px;display:grid;place-items:center;border:1.5px solid rgba(127,127,127,.45);border-radius:50%;background:none;color:var(--mute);padding:0;cursor:pointer}
+.ok-b::after{content:'';position:absolute;inset:-8px}
+.toast{position:fixed;left:50%;top:22px;transform:translateX(-50%);z-index:9;display:flex;align-items:center;gap:14px;padding:10px 10px 10px 16px;border-radius:999px;background:var(--ink);color:var(--bg);font:10.5px var(--mono);letter-spacing:.06em;text-transform:uppercase;box-shadow:0 6px 24px rgba(0,0,0,.18);max-width:calc(100vw - 32px)}
+.toast[hidden]{display:none}
+.toast span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.toast button{border:0;border-radius:999px;padding:6px 12px;background:var(--bg);color:var(--ink);font:inherit;letter-spacing:inherit;text-transform:inherit;cursor:pointer}
+.toast button[hidden]{display:none}
 .ok-b:hover{background:var(--ink);color:var(--bg);border:1px solid var(--ink)}.ok-b svg{width:11px;height:11px}
 .bar{height:3px;border-radius:2px;background:var(--chip);margin:6px 0 0;overflow:hidden}.bar i{display:block;height:100%;background:var(--ink);opacity:.45;border-radius:2px;transition:width .6s}
 .bar i.soon{background:var(--acc);opacity:1}.bar i.over{background:var(--bad);opacity:1}
@@ -226,7 +232,7 @@ dd input{text-align:right}
 </header>
 <nav class="legend" id="legend" aria-label="Categories"></nav>
 <div id="load">Opening the garage<div class="bar"><i id="lbar" style="width:0"></i></div><div id="ltxt">&nbsp;</div></div>
-<div class="note" id="note" hidden></div>
+<div class="toast" id="toast" role="status" hidden><span></span><button data-undo>Undo</button></div><div class="note" id="note" hidden></div>
 <section id="dock" aria-label="Bike overview"></section>
 <aside id="stack" aria-live="polite"></aside>
 
@@ -452,7 +458,26 @@ const WEAR6={canyon:[['brakes','Replace brake pads',2500],['brakes','Replace rot
 function migrate6(s){if((s.v||1)>=6)return s;for(const id in WEAR6){const b=s.bikes[id];if(!b)continue;
   WEAR6[id].forEach(([part,name,k],i)=>{if(!b.tasks.some(t=>t.part===part&&t.name.toLowerCase()===name.toLowerCase()))b.tasks.push({id:'w'+i,part,name,everyKm:k,everyDays:0,lastKm:b.odo,lastDate:today()})})}
  s.v=6;return s}
-function migrate4(s){return migrate6(migrate5(migrate4a(s)))}
+function migrate4(s){return migrate7(migrate6(migrate5(migrate4a(s))))}
+// v7: fewer, more useful service items. [id, part, name, everyKm, everyDays, ids it replaces]
+// Each kept item takes the most recent "last done" of the items it replaces.
+const TASKS7={
+ canyon:[['t0','chain','Clean and lube chain',300,14,['t0','t5']],['t1','chain','Check chain wear',1000,0,['t1']],['t2','chain','Replace chain',4000,0,['t2','t3']],
+  ['t8','brakes','Check brake pads',1000,60,['t8','t10']],['w0','brakes','Replace brake pads',2500,0,['w0']],
+  ['t12','tyres','Top up sealant',0,90,['t12']],['t13','tyres','Replace tyres',5000,0,['t13']],['t16','shift','Charge Di2 battery',1000,60,['t16']],
+  ['b7','cockpit','Bolt check: stem, bars, seatpost, cranks',0,180,['t4','t18','t19']],
+  ['a7','frame','Yearly service: bleed brakes, hubs, headset, Di2',0,365,['t9','t15','t20','t6','t7','t14']]],
+ cowboy:[['t0','belt','Check belt tension',1500,180,['t0','m8']],['t1','belt','Replace belt',15000,0,['t1','m2','m3']],
+  ['t7','pads','Check brake pads',1000,90,['t7','m16']],['w0','pads','Replace brake pads',1500,0,['w0']],
+  ['t9','tyres','Check tyre pressure',0,30,['t9']],['t10','tyres','Replace tyres',4000,0,['t10']],
+  ['b7','cockpit','Bolt check: bars, stem, seatpost, mudguards',0,180,['t13','t14','m22','m23','t3','t16']],
+  ['a7','motor','Yearly service: bleed brakes, motor, bearings, headset',0,365,['t8','t4','m6','t17','t2','t11']]]};
+function migrate7(s){if((s.v||1)>=7)return s;
+ for(const id in TASKS7){const b=s.bikes[id];if(!b)continue;const old=b.tasks;
+  b.tasks=TASKS7[id].map(([tid,part,name,ek,ed,from])=>{const src=old.filter(t=>from.includes(t.id));
+   const lastKm=src.length?Math.max(...src.map(t=>t.lastKm)):b.odo,lastDate=src.length?src.map(t=>t.lastDate).sort().pop():today();
+   return{id:tid,part,name,everyKm:ek,everyDays:ed,lastKm:Math.min(lastKm,b.odo),lastDate}})}
+ s.v=7;return s}
 function migrate4a(s){if((s.v||1)>=4)return s;for(const id in s.bikes){const b=s.bikes[id];for(const t of b.tasks)if(t.lastKm>b.odo)t.lastKm=b.odo}s.v=4;return s}
 function migrate3(s){if((s.v||1)>=3)return s;const c=s.bikes.canyon;if(c){for(const r of c.details){if(r[0]==='Wheels'&&r[1]==='DT Swiss 240 hubs')r[1]='DT Swiss ERC 1600 Dicut';if(r[0]==='Tyres'&&r[1]==='')r[1]='Schwalbe Pro One Evo TLE, 32 mm'}}s.v=3;return s}
 
@@ -478,7 +503,7 @@ async function pull(){try{const r=await fetch(API,{headers:hdr(),cache:'no-store
   if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();setEditor(j.editor);
   if(dirty&&canWrite){push();return}
   const typing=document.activeElement&&document.activeElement.closest&&document.activeElement.closest('form');
-  if(!typing&&j.updatedAt!==lastAt&&j.state&&j.state.bikes){lastAt=j.updatedAt;S=migrate4(migrate3(migrate(j.state)));if(canWrite){try{localStorage.setItem('garage-v1',JSON.stringify(S))}catch(e){}}applyCowboy(true);applyStrava(true);render()}
+  if(!typing&&j.updatedAt!==lastAt&&j.state&&j.state.bikes){lastAt=j.updatedAt;S=migrate4(migrate3(migrate(j.state)));if(canWrite){try{localStorage.setItem('garage-v1',JSON.stringify(S))}catch(e){}}applyCowboy(true);applyStrava(true);if(canWrite&&(j.state.v||1)<S.v)save();render()}
   setNote(canWrite?'Synced':'')}
  catch(e){setNote('Offline, showing the last copy on this device',true)}}
 function lock(msg){KEYV=null;try{localStorage.removeItem('garage-key');localStorage.removeItem('garage-v1')}catch(e){}setEditor(false);dirty=false;lastAt=null;acctMsg=msg||'';acctBad=!!msg;S=migrate4(migrate3(migrate(JSON.parse(JSON.stringify(SNAP)))));render();pull()}
@@ -676,9 +701,9 @@ async function doAuth(){const pw=$('#apw').value.trim().toUpperCase();if(pw.leng
  try{const r=await fetch(API,{headers:{'x-garage-key':pw},cache:'no-store'});
   if(r.status===401){acctMsg='Wrong passcode.';acctBad=true}
   else if(!r.ok){acctMsg='Could not reach the garage. Try again when online.';acctBad=true}
-  else{const j=await r.json();KEYV=pw;try{localStorage.setItem('garage-key',pw)}catch(e){}setEditor(j.editor);lastAt=j.updatedAt;S=migrate4(migrate3(migrate(j.state)));try{localStorage.setItem('garage-v1',JSON.stringify(S))}catch(e){}acctMsg='';acctBad=false;setNote('Synced')}}
+  else{const j=await r.json();KEYV=pw;try{localStorage.setItem('garage-key',pw)}catch(e){}setEditor(j.editor);lastAt=j.updatedAt;S=migrate4(migrate3(migrate(j.state)));try{localStorage.setItem('garage-v1',JSON.stringify(S))}catch(e){}acctMsg='';acctBad=false;setNote('Synced');if(canWrite&&(j.state.v||1)<S.v)save()}}
  catch(e){acctMsg='Could not reach the garage. Try again when online.';acctBad=true}
- acctBusy=false;render()}
+ acctBusy=false;if(canWrite&&PEND){const p=PEND;PEND=null;showAcct=false;markDone(p.bid,p.tid)}else render()}
 
 /* ---------- timers ---------- */
 function stat(t,b){const r=[];let kmL=null,dL=null;
@@ -690,7 +715,7 @@ function left(s){const a=[];
  if(s.dL!==null)a.push(s.dL<0?(-s.dL)+' d over':s.dL===0?'due today':s.dL+' d left');return a.join(' · ')}
 // wear: every "Replace ..." item with a km life is a part that distance wears out
 const wearItems=(b,pid)=>b.tasks.filter(t=>t.everyKm&&/^replace /i.test(t.name)&&(!pid||t.part===pid)).map(t=>{const used=Math.max(0,b.odo-Math.min(t.lastKm,b.odo)),f=used/t.everyKm;return{t,used,f,cls:f>=1?'over':f>=.8?'soon':'ok',what:t.name.replace(/^replace /i,'')}});
-const wearRow=w=>`<div class="wr"><span>${esc(w.what[0].toUpperCase()+w.what.slice(1))}</span><span class="tl ${w.cls}">${km(w.used)} of ${km(w.t.everyKm)} · <b>${Math.round(w.f*100)}%</b></span></div><div class="bar"><i class="${w.cls}" style="width:${Math.min(100,w.f*100).toFixed(1)}%"></i></div>`;
+const wearRow=w=>`<div class="wr"><span>${esc(w.what[0].toUpperCase()+w.what.slice(1))}</span><span class="tl ${w.cls}">${km(w.used)} of ${km(w.t.everyKm)} · <b>${Math.round(w.f*100)}%</b></span><button class="ok-b" data-done="${esc(w.t.id)}" aria-label="${esc(w.t.name)} today" title="Replaced today">${IC.ok}</button></div><div class="bar"><i class="${w.cls}" style="width:${Math.min(100,w.f*100).toFixed(1)}%"></i></div>`;
 const worst=(tasks,b)=>tasks.reduce((w,t)=>{const c=stat(t,b).cls;return c==='over'||w==='over'?'over':c==='soon'||w==='soon'?'soon':'ok'},'ok');
 
 /* ---------- UI ---------- */
@@ -711,6 +736,18 @@ const IC={chev:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strok
  ok:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>'};
 let openBike=false,openCat=false,openPart=false;
 const every=t=>[t.everyKm?km(t.everyKm):'',t.everyDays?t.everyDays+' days':''].filter(Boolean).join(' or ');
+// Marking a service item done, from any tick on the page or from the app's widgets and notifications (#done/<bike>/<task>).
+// Locked: ask for the passcode, then finish the job. Every tick can be undone for a few seconds.
+let PEND=null,UNDO=null,toastT=null;
+function toast(msg,undo){const el=$('#toast');if(!el)return;UNDO=undo||null;const btn=el.querySelector('button');el.querySelector('span').textContent=msg;btn.hidden=!undo;
+ btn.onclick=ev=>{ev.stopPropagation();const u=UNDO;UNDO=null;el.hidden=true;if(u)u()};el.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>{el.hidden=true;UNDO=null},8000)}
+function markDone(bid,tid){const bb=S.bikes[bid],k=bb&&bb.tasks.find(x=>x.id===tid);if(!k)return false;
+ if(!canWrite){PEND={bid,tid};showAcct=true;acctMsg='Unlock to mark \u201c'+k.name+'\u201d done.';acctBad=false;render();return false}
+ const prev={lastKm:k.lastKm,lastDate:k.lastDate},entry={date:today(),km:bb.odo,text:k.name};
+ k.lastKm=bb.odo;k.lastDate=today();bb.log.push(entry);save();render();
+ toast(k.name+' done',()=>{k.lastKm=prev.lastKm;k.lastDate=prev.lastDate;const i=bb.log.lastIndexOf(entry);if(i>=0)bb.log.splice(i,1);save();render();toast('Undone')});return true}
+function doneFromHash(h){const m=/^done\/([a-z]+)\/([\w-]+)$/.exec(h);if(!m||!BIKES[m[1]])return false;
+ history.replaceState(null,'','#'+m[1]);if(overview||cur!==m[1])enterBike(m[1]);markDone(m[1],m[2]);return true}
 function taskHTML(t,b,showPart){const s=stat(t,b),part=B_().part[t.part];
  return `<div class="task"><div class="tr"><span class="tn">${showPart?`<button data-part="${esc(t.part)}">${esc(t.name)}</button>`:esc(t.name)}</span><span class="tl ${s.cls}">${esc(left(s))}</span><button class="ok-b" data-done="${esc(t.id)}" aria-label="Mark ${esc(t.name)} done today" title="Done today">${IC.ok}</button></div>
  <div class="bar"><i class="${s.cls}" style="width:${Math.min(100,s.p*100).toFixed(1)}%"></i></div>
@@ -791,7 +828,7 @@ function render(){renderBikes();
  renderPins()}
 
 document.addEventListener('click',e=>{const t=e.target.closest('button');if(!e.target.closest('#bikes'))$('#bikes').classList.remove('open');if(!t)return;const b=bikeState();
- if(!canWrite&&(t.dataset.done||t.dataset.done2||t.dataset.del||t.dataset.clear||'edit' in t.dataset))return;
+ if(!canWrite&&(t.dataset.del||t.dataset.clear||'edit' in t.dataset))return; // ticks handle the locked case themselves (markDone)
  if(t.closest('#bikes')&&innerWidth<=700&&t.getAttribute('aria-pressed')==='true'){$('#bikes').classList.toggle('open');return}
  if(t.closest('#bikes'))$('#bikes').classList.remove('open');
  if(t.id==='acct'){showAcct=!showAcct;acctMsg='';render();return}
@@ -807,7 +844,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!e.t
  if('all' in t.dataset){if(!overview)enterOverview()}
  else if(t.dataset.bike){if(overview||t.dataset.bike!==cur)enterBike(t.dataset.bike)}
  else if(t.dataset.open){const [bid,pid]=t.dataset.open.split('|');enterBike(bid,BIKES[bid].catOf[pid],pid)}
- else if(t.dataset.done2){const [bid,tid]=t.dataset.done2.split('|');const bb=S.bikes[bid],k=bb.tasks.find(x=>x.id===tid);if(k){k.lastKm=bb.odo;k.lastDate=today();bb.log.push({date:today(),km:bb.odo,text:k.name});save();render()}}
+ else if(t.dataset.done2){const [bid,tid]=t.dataset.done2.split('|');markDone(bid,tid)}
  else if(t.dataset.part){choose(B_().catOf[t.dataset.part],t.dataset.part)}
  else if(t.dataset.cat){choose(selCat===t.dataset.cat&&!selPart&&t.classList.contains('lg')?null:t.dataset.cat,null)}
  else if(t.dataset.clear){const k=t.dataset.clear;if(armed===k){(k==='all'?IDS:[k]).forEach(id=>{S.bikes[id].log=[]});armed=null;save()}else{armed=k;clearTimeout(armT);armT=setTimeout(()=>{armed=null;render()},4000)}render()}
@@ -816,7 +853,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!e.t
  else if(t.dataset.exp){const k=t.dataset.exp;if(k==='bike')openBike=!openBike;else if(k==='cat')openCat=!openCat;else openPart=!openPart;render()}
  else if(t.dataset.copy!=null){const v=t.dataset.copy;try{navigator.clipboard.writeText(v).then(()=>{t.classList.add('done');setTimeout(()=>t.classList.remove('done'),1200)},()=>{})}catch(err){}}
  else if(t.id==='keyb'){keyOn=!keyOn;applyView();render()}
- else if(t.dataset.done){const k=b.tasks.find(x=>x.id===t.dataset.done);if(k){k.lastKm=b.odo;k.lastDate=today();b.log.push({date:today(),km:b.odo,text:k.name});save();render()}}
+ else if(t.dataset.done){markDone(cur,t.dataset.done)}
  else if(t.dataset.del){b.tasks=b.tasks.filter(x=>x.id!==t.dataset.del);save();render()}
  else if('edit' in t.dataset){if(editing){document.querySelectorAll('[data-det]').forEach(i=>b.details[+i.dataset.det][1]=i.value.trim());const o=document.querySelector('[data-odo]');if(o&&o.value!==''&&isFinite(+o.value)){const nv=Math.max(0,+o.value),m=cur==='cowboy'&&cowboyLive()?null:stravaOf(cur);if(m)m.baseOdo+=nv-b.odo;b.odo=nv;b.tasks.forEach(t=>{if(t.lastKm>b.odo)t.lastKm=b.odo})}save()}editing=!editing;if(editing)openBike=true;render()}});
 document.addEventListener('submit',e=>{e.preventDefault();if(e.target.id==='authf'){doAuth();return}if(!canWrite)return;const b=bikeState();
@@ -1356,9 +1393,9 @@ $('#mode').addEventListener('click',()=>setTheme(!dark,true));
 new MutationObserver(()=>{if(isDark()!==dark)setTheme(isDark(),false)}).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(isDark()!==dark)setTheme(isDark(),false)});
 setTheme(saved?saved==='dark':isDark(),false);
-{const h=location.hash.slice(1);if(BIKES[h])enterBike(h);else enterOverview()}
+{const h=location.hash.slice(1);if(BIKES[h])enterBike(h);else if(!doneFromHash(h))enterOverview()}
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
-addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(BIKES[h]&&(overview||cur!==h))enterBike(h);else if(h==='all'&&!overview)enterOverview()});
+addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(doneFromHash(h))return;if(BIKES[h]&&(overview||cur!==h))enterBike(h);else if(h==='all'&&!overview)enterOverview()});
 }
 </script>
 </body>
