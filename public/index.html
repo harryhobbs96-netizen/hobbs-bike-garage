@@ -364,7 +364,7 @@ const SPARES={
   rd:{pn:'Shimano Ultegra Di2 RD-R8150 (short cage) · pulleys Y3J198010',links:[['Pulleys · bike-components','https://www.bike-components.de/en/Shimano/Derailleur-Pulleys-for-Ultegra-Di2-12-speed-1-Pair-p88185']]},
   fd:{pn:'Shimano Ultegra Di2 FD-R8150',links:[]},
   brakes:{pn:'Shimano Ultegra flat mount · pads L05A-RF · rotors RT-CL800 160 mm Center Lock',links:[['Pads · bike-components','https://www.bike-components.de/en/Shimano/L05A-RF-Brake-Pads-for-Flat-Mount-p88428'],['Rotor · bike-components','https://www.bike-components.de/en/Shimano/RT-CL800-Center-Lock-Brake-Rotor-for-Ultegra-w-Internal-Teeth-p88962']]},
-  tyres:{pn:'Schwalbe Pro One Evo TLE · 32-622 · 11654225',tip:'Tubeless Easy: Schwalbe says run it with sealant.',links:[['bike24','https://www.bike24.com/p2402268.html']]},
+  tyres:{pn:'Schwalbe Pro One Evo TLE · 32-622 · 11654225',tip:'Tubeless Easy, but run here with inner tubes, so no sealant.',links:[['bike24','https://www.bike24.com/p2402268.html']]},
   wheels:{pn:'DT Swiss ERC 1600 Dicut · Center Lock · Canyon thru axles 12×100 / 12×142',links:[CNSP]},
   shift:{pn:'Shimano Ultegra Di2 ST-R8170 · battery BT-DN300 (charged through the rear derailleur)',links:[['Battery · bike-components','https://www.bike-components.de/en/Shimano/Di2-BT-DN300-Battery-for-Internal-Mount-p84425']]},
   cockpit:{pn:'Canyon CP0048 PACE T-Bar · Compact Drops · Canyon Ergospeed Gel tape',links:[CNSP]},
@@ -458,7 +458,7 @@ const WEAR6={canyon:[['brakes','Replace brake pads',2500],['brakes','Replace rot
 function migrate6(s){if((s.v||1)>=6)return s;for(const id in WEAR6){const b=s.bikes[id];if(!b)continue;
   WEAR6[id].forEach(([part,name,k],i)=>{if(!b.tasks.some(t=>t.part===part&&t.name.toLowerCase()===name.toLowerCase()))b.tasks.push({id:'w'+i,part,name,everyKm:k,everyDays:0,lastKm:b.odo,lastDate:today()})})}
  s.v=6;return s}
-function migrate4(s){return migrate8(migrate7(migrate6(migrate5(migrate4a(s)))))}
+function migrate4(s){return migrate9(migrate8(migrate7(migrate6(migrate5(migrate4a(s))))))}
 // v7: fewer, more useful service items. [id, part, name, everyKm, everyDays, ids it replaces]
 // Each kept item takes the most recent "last done" of the items it replaces.
 const TASKS7={
@@ -485,6 +485,8 @@ function migrate8(s){if((s.v||1)>=8)return s;
  for(const id in ORIG8){const b=s.bikes[id];if(!b)continue;const done=new Set((b.log||[]).map(l=>String(l.text||'').toLowerCase()));
   for(const t of b.tasks){const names=ORIG8[id][t.id];if(names&&t.lastKm>0&&t.lastKm<=50&&!names.some(n=>done.has(n)))t.lastKm=0}}
  s.v=8;return s}
+// v9: the Canyon runs inner tubes, so there is no sealant to top up.
+function migrate9(s){if((s.v||1)>=9)return s;const c=s.bikes.canyon;if(c)c.tasks=c.tasks.filter(t=>!(t.id==='t12'&&/sealant/i.test(t.name)));s.v=9;return s}
 function migrate4a(s){if((s.v||1)>=4)return s;for(const id in s.bikes){const b=s.bikes[id];for(const t of b.tasks)if(t.lastKm>b.odo)t.lastKm=b.odo}s.v=4;return s}
 function migrate3(s){if((s.v||1)>=3)return s;const c=s.bikes.canyon;if(c){for(const r of c.details){if(r[0]==='Wheels'&&r[1]==='DT Swiss 240 hubs')r[1]='DT Swiss ERC 1600 Dicut';if(r[0]==='Tyres'&&r[1]==='')r[1]='Schwalbe Pro One Evo TLE, 32 mm'}}s.v=3;return s}
 
