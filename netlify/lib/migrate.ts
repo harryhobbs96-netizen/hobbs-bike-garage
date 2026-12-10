@@ -1,6 +1,6 @@
 // The garage's task-list upgrades, run on the server too, so the stored copy (which the app,
 // widgets, Siri and alerts read) is current even when nobody has opened the garage unlocked.
-// Keep in step with migrate7/8/9 in public/index.html.
+// Keep in step with migrate7 to migrate10 in public/index.html.
 
 type Task = { id: string; part: string; name: string; everyKm: number; everyDays: number; lastKm: number; lastDate: string }
 type Row = [string, string, string, number, number, string[]]
@@ -78,10 +78,20 @@ function migrate9(s: any) {
   return s
 }
 
+// v10: inner tubes lose air, so the Canyon gets a tyre pressure check every 2 weeks.
+function migrate10(s: any) {
+  if ((s.v || 1) >= 10) return s
+  const c = s.bikes?.canyon
+  if (c && !(c.tasks as Task[]).some((t) => t.id === "p10"))
+    c.tasks.push({ id: "p10", part: "tyres", name: "Check tyre pressure", everyKm: 0, everyDays: 14, lastKm: c.odo, lastDate: today() })
+  s.v = 10
+  return s
+}
+
 /** Upgrades a stored state that is already at v6 or later. Returns true if it changed. */
 export function upgrade(s: any): boolean {
   const v = s?.v || 1
-  if (v < 6 || v >= 9) return false
-  migrate9(migrate8(migrate7(s)))
+  if (v < 6 || v >= 10) return false
+  migrate10(migrate9(migrate8(migrate7(s))))
   return true
 }

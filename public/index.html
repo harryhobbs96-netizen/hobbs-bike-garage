@@ -458,7 +458,7 @@ const WEAR6={canyon:[['brakes','Replace brake pads',2500],['brakes','Replace rot
 function migrate6(s){if((s.v||1)>=6)return s;for(const id in WEAR6){const b=s.bikes[id];if(!b)continue;
   WEAR6[id].forEach(([part,name,k],i)=>{if(!b.tasks.some(t=>t.part===part&&t.name.toLowerCase()===name.toLowerCase()))b.tasks.push({id:'w'+i,part,name,everyKm:k,everyDays:0,lastKm:b.odo,lastDate:today()})})}
  s.v=6;return s}
-function migrate4(s){return migrate9(migrate8(migrate7(migrate6(migrate5(migrate4a(s))))))}
+function migrate4(s){return migrate10(migrate9(migrate8(migrate7(migrate6(migrate5(migrate4a(s)))))))}
 // v7: fewer, more useful service items. [id, part, name, everyKm, everyDays, ids it replaces]
 // Each kept item takes the most recent "last done" of the items it replaces.
 const TASKS7={
@@ -487,6 +487,8 @@ function migrate8(s){if((s.v||1)>=8)return s;
  s.v=8;return s}
 // v9: the Canyon runs inner tubes, so there is no sealant to top up.
 function migrate9(s){if((s.v||1)>=9)return s;const c=s.bikes.canyon;if(c)c.tasks=c.tasks.filter(t=>!(t.id==='t12'&&/sealant/i.test(t.name)));s.v=9;return s}
+// v10: inner tubes lose air, so the Canyon gets a tyre pressure check every 2 weeks.
+function migrate10(s){if((s.v||1)>=10)return s;const c=s.bikes.canyon;if(c&&!c.tasks.some(t=>t.id==='p10'))c.tasks.push({id:'p10',part:'tyres',name:'Check tyre pressure',everyKm:0,everyDays:14,lastKm:c.odo,lastDate:today()});s.v=10;return s}
 function migrate4a(s){if((s.v||1)>=4)return s;for(const id in s.bikes){const b=s.bikes[id];for(const t of b.tasks)if(t.lastKm>b.odo)t.lastKm=b.odo}s.v=4;return s}
 function migrate3(s){if((s.v||1)>=3)return s;const c=s.bikes.canyon;if(c){for(const r of c.details){if(r[0]==='Wheels'&&r[1]==='DT Swiss 240 hubs')r[1]='DT Swiss ERC 1600 Dicut';if(r[0]==='Tyres'&&r[1]==='')r[1]='Schwalbe Pro One Evo TLE, 32 mm'}}s.v=3;return s}
 
