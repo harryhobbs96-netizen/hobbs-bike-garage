@@ -716,7 +716,7 @@ async function doAuth(){const pw=$('#apw').value.trim().toUpperCase();if(pw.leng
 function stat(t,b){const r=[];let kmL=null,dL=null;
  if(t.everyKm){kmL=t.everyKm-Math.max(0,b.odo-Math.min(t.lastKm,b.odo));r.push(1-kmL/t.everyKm)}
  if(t.everyDays){dL=t.everyDays-daysSince(t.lastDate);r.push(1-dL/t.everyDays)}
- const p=Math.max(0,...r);return{p,kmL,dL,cls:p>=1?'over':p>=.8?'soon':'ok'}}
+ const p=Math.max(0,...r);return{p,kmL,dL,cls:(kmL!==null&&kmL<0)||(dL!==null&&dL<0)?'over':p>=.8?'soon':'ok'}} // due today is due, not overdue
 function left(s){const a=[];
  if(s.kmL!==null)a.push(s.kmL<0?km(-s.kmL)+' over':km(s.kmL)+' left');
  if(s.dL!==null)a.push(s.dL<0?(-s.dL)+' d over':s.dL===0?'due today':s.dL+' d left');return a.join(' · ')}
