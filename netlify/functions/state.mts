@@ -1,6 +1,7 @@
 import { getStore } from "@netlify/blobs"
 import type { Config } from "@netlify/functions"
 import seed from "./seed.json"
+import { upgrade } from "../lib/migrate"
 
 // The garage lives in one private blob. Anyone can read a copy without serial numbers;
 // reading the full copy or saving needs the GARAGE_PASSCODE environment variable.
@@ -40,7 +41,12 @@ export default async (req: Request) => {
   if (req.method === "GET") {
     if (sentKey && !editor) return json({ error: "Wrong passcode" }, 401)
     const rec = (await store().get(KEY, { type: "json" })) as { state: any; updatedAt: string } | null
-    const current = rec ?? { state: seed, updatedAt: "2026-12-04T00:00:00.000Z" }
+    let current = rec ?? { state: seed, updatedAt: "2026-12-04T00:00:00.000Z" }
+    // Bring an older stored copy up to the current task lists, and keep it, so the widgets see them too.
+    if (rec && upgrade(rec.state)) {
+      current = { state: rec.state, updatedAt: new Date().toISOString() }
+      await store().setJSON(KEY, current)
+    }
     return json({ state: editor ? current.state : strip(current.state), updatedAt: current.updatedAt, editor })
   }
 
@@ -50,6 +56,7 @@ export default async (req: Request) => {
     try { body = await req.json() } catch { return json({ error: "Body must be JSON" }, 400) }
     const state = body && body.state
     if (!state || typeof state !== "object" || !state.bikes || typeof state.bikes !== "object") return json({ error: "Missing state.bikes" }, 400)
+    upgrade(state) // a page still on an old cached version can't put the old task lists back
     const text = JSON.stringify(state)
     if (text.length > 2_000_000) return json({ error: "State too large" }, 413)
     const updatedAt = new Date().toISOString()
